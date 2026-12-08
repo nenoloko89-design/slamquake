@@ -58,6 +58,18 @@ func test_dedicated_pin_input_starts_a_cover() -> void:
 	assert_true(await _wait_until(func() -> bool: return a.state == Wrestler.State.PINNING and b.state == Wrestler.State.PINNED, 180), "pin input completes the cover animation")
 
 
+func test_player_pin_button_uses_dedicated_input_action() -> void:
+	a.controller = PlayerController.new(0)
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	Input.action_press("p1_pin")
+	await wait_physics_frames(1)
+	Input.action_release("p1_pin")
+	assert_true(await _wait_until(func() -> bool: return a.state == Wrestler.State.PINNING and b.state == Wrestler.State.PINNED, 180), "the player's dedicated pin action starts a cover")
+
+
 func test_block_does_not_start_a_cover() -> void:
 	b.infinite_health = false
 	b.health = 0.0
