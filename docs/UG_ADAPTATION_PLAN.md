@@ -29,7 +29,7 @@ The existing game is an arcade wrestling game, not yet UG's simulation:
 2. **Promotion layer:** there is no complete multi-promotion ecosystem with temporary roster contracts, appearance permissions, event-only agreements, negotiation, budgets and cross-promotion relationships.
 3. **Universal player agency:** the player cannot yet switch freely to any available person during a match, control the referee, act as a manager or introduce another roster member as an interference character.
 4. **Referee agency and accountability:** the referee currently acts as an autonomous match official. UG needs referee personality/competence/reputation, bias or corruption, complaints, replacement requests and consequences. A protest must be a request with an uncertain outcome, not an automatic rule override.
-5. **Combat clarity and tempo:** some controls are context-sensitive (for example, RB blocks/parries/reverses and can pin a downed opponent). UG should expose clear contextual prompts and teach timing. The current arcade pacing must be play-tested and, if necessary, slowed so exchanges are readable and decisions matter.
+5. **Combat clarity and tempo:** some controls remain context-sensitive (RB blocks, parries and reverses). This UG branch adds a separate pin action (L3 on gamepad; O / keypad 6 on keyboard) so a cover is no longer hidden behind the defensive control. UG should continue to expose clear contextual prompts and teach timing. The current arcade pacing must be play-tested and, if necessary, slowed so exchanges are readable and decisions matter.
 6. **Discipline identity:** the existing move system is a useful starting point, but UG needs distinct rules, equipment, move availability and presentation for different combat disciplines. More move names alone are not sufficient; each move needs valid contexts, animation, hit timing, damage, counter windows and readable feedback.
 7. **Stats versus personality:** combat attributes should describe physical/technical capability; personality and social traits must remain separate. UG should not compress loyalty, courage, arrogance, impulsivity or ambition into combat stats.
 
@@ -76,6 +76,21 @@ Acceptance checks: a human can understand why an attack connected or failed; bot
 - La Perrera is an inter-promotional event/competition, not a promotion or a permanent roster.
 - Modern gladiator promotion is a specialised promotion within UG, with its own rules, equipment, disciplines and events—not a separate game bolted on.
 - Preserve upstream attribution and licensing. Keep all adaptation work on UG branches; do not overwrite the upstream creator's repository.
+
+
+## Work recorded on branch `ug/3d-foundation-audit`
+
+### First combat-readability change
+
+- Added a dedicated `pin` intent to the shared wrestler-controller contract.
+- Mapped it to L3 on gamepads, O for keyboard player 1, and keypad 6 for keyboard player 2.
+- Kept block as a defensive hold / timed parry / reversal input.
+- Routed CPU cover decisions through the new pin intent as well.
+- Updated the in-match help and move-list help text.
+- Added GUT tests for a scripted cover, the actual player input action, and the guarantee that holding block does not start a cover.
+
+**Validation status:** the tests have been authored but have not yet been executed. The fork currently reports no GitHub Actions runs or commit statuses for this branch/PR, and the current work environment has no Godot runtime. Do not treat this change as engine-verified until the GUT suite and a real match have run.
+
 
 ## Verification discipline
 
