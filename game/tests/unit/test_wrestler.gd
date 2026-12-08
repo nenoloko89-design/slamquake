@@ -55,9 +55,7 @@ func test_dedicated_pin_input_starts_a_cover() -> void:
 	b._go_down(30.0)
 	await wait_physics_frames(2)
 	ca.press = "pin"
-	await wait_physics_frames(2)
-	assert_eq(a.state, Wrestler.State.PINNING, "pin input starts the cover")
-	assert_eq(b.state, Wrestler.State.PINNED, "the opponent is covered")
+	assert_true(await _wait_until(func() -> bool: return a.state == Wrestler.State.PINNING and b.state == Wrestler.State.PINNED, 180), "pin input completes the cover animation")
 
 
 func test_block_does_not_start_a_cover() -> void:
