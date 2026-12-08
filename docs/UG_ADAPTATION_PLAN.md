@@ -27,7 +27,7 @@ The existing game is an arcade wrestling game, not yet UG's simulation:
 
 1. **Character agency and social simulation:** career rivalries and promo scenes are lightweight/template-driven. UG requires persistent memory, relationships, grievances, loyalty, fear, respect, reputation, independent motives and unscripted reactions.
 2. **Promotion layer:** there is no complete multi-promotion ecosystem with temporary roster contracts, appearance permissions, event-only agreements, negotiation, budgets and cross-promotion relationships.
-3. **Universal player agency:** the player cannot yet switch freely to any available person during a match, control the referee, act as a manager or introduce another roster member as an interference character.
+3. **Player agency during a match:** the player cannot yet switch between eligible members of their own corner and the referee, act as a manager or introduce another roster member as an interference character. The opposing corner is not player-controllable.
 4. **Referee agency and accountability:** the referee currently acts as an autonomous match official. UG needs referee personality/competence/reputation, bias or corruption, complaints, replacement requests and consequences. A protest must be a request with an uncertain outcome, not an automatic rule override.
 5. **Combat clarity and tempo:** some controls remain context-sensitive (RB blocks, parries and reverses). This UG branch adds a separate pin action (L3 on gamepad; O / keypad 6 on keyboard) so a cover is no longer hidden behind the defensive control. UG should continue to expose clear contextual prompts and teach timing. The current arcade pacing must be play-tested and, if necessary, slowed so exchanges are readable and decisions matter.
 6. **Discipline identity:** the existing move system is a useful starting point, but UG needs distinct rules, equipment, move availability and presentation for different combat disciplines. More move names alone are not sufficient; each move needs valid contexts, animation, hit timing, damage, counter windows and readable feedback.
@@ -39,7 +39,7 @@ Keep the responsibilities explicit and connected:
 
 - **UG Simulation Core:** authoritative state for people, promotions, contracts, relationships, memories, injuries, reputation, events, finances and consequences.
 - **Combat Engine:** resolves match rules, physical actions, hit/counter outcomes, stamina, damage, referee decisions and match results.
-- **Agency / Control Layer:** maps the player to a participant, referee, manager or other available character. When the player switches character, the previous character continues under their own AI.
+- **Agency / Control Layer:** maps the player to an eligible character in the current scene. When the player switches character, the previous character continues under their own AI.
 - **Godot 3D Presentation:** renders the actions and state produced by the simulation/combat layers. It must not secretly decide winners or social outcomes independently of the shared state.
 
 The same match facts must be consumed by the manager, combat engine, memory/relationship systems and post-match reactions. Avoid parallel, disconnected versions of the truth.
@@ -62,10 +62,29 @@ Acceptance checks: a human can understand why an attack connected or failed; bot
 
 1. **Combat readability and pacing:** contextual control prompts, short tutorial, consistent hit feedback, tune recovery/stun/attack windows using repeatable tests.
 2. **Richer move data:** expand moves by discipline and wrestler style, with explicit animation, hit frame, range, damage, counter window and outcome data.
-3. **Universal character switching:** switch to any eligible character present; the abandoned character remains active under AI.
-4. **Referee and outside agency:** referee control, manager actions, distractions, legal/illegal interference, protests and replacement requests, with persistent consequences.
+3. **Corner-side character switching:** switch between the player's own eligible corner characters and the referee; the abandoned character remains active under AI. Never offer opposing wrestlers as selectable characters.
+4. **Interference and referee agency:** use a controllable manager or corner member to distract, provoke, help or interfere; referee actions and complaints/replacement requests have their own rules and consequences.
 5. **Distinct disciplines:** discipline-specific rules, equipment, movesets and event formats.
 6. **Simulation integration:** injuries, contracts, permissions, memory, relationships, reputation and unscripted post-match reactions use the same event records as the combat engine.
+
+## Corner-side switching and emergent consequences — UG design decision
+
+The intended reference is the character-switching freedom of MDickie games, with a strict eligibility boundary:
+
+- The player may control their own active wrestler.
+- The player may switch to eligible characters physically present in their own corner/side of the scene: a tag partner, manager, cornerman, or another member explicitly present in the event.
+- The referee is a separate neutral-role exception and may also be controlled.
+- The player may **not** switch to or directly control anyone from the opposing corner. Opposing wrestlers and their entourage remain AI-controlled.
+- A character must actually be present in the loaded match scene. Belonging to the player's promotion alone does not teleport them into the event.
+- Switching transfers direct input to the selected character without pausing, resetting, despawning or otherwise removing the previous character. The previous character resumes autonomous AI behaviour with their current state, position, intentions and memory intact.
+- Control permissions depend on role and scene context. A manager can distract or provoke; a wrestler can enter or interfere where the rules allow; the referee can officiate. The system should not grant every role the same action set.
+- The player can attempt distractions, cheating, assistance, intimidation or other interventions, but cannot dictate whether they succeed or how others respond.
+- Match facts must record who acted, what they attempted, who was affected, whether it was visible/recognized, and the outcome. Do not equate an attempted distraction with a successful distraction, or an unseen foul with a known foul.
+- Reactions are generated from evidence available to each character, personality, relationships, loyalties, grudges, prior memories, match stakes and promotion interests. A rival may protest; a teammate may resent being used; a manager may approve or refuse; a referee may warn, miss or punish misconduct.
+- Consequences can include arguments, complaints, demands for a rematch, fines, warnings, loss of trust, retaliation, loyalty changes, rivalries, suspensions or promotion-level disputes. They must be persistent and context-dependent, not a guaranteed scripted chain after every interference.
+- The same event record must feed Nemesis/social memory, match reports, promotion decisions and future character behaviour. No disconnected “interference story” that contradicts the actual match.
+
+This is a design specification, not a claim that switching, interference, referee control or social consequences are implemented in the current code.
 
 ## Design constraints
 
@@ -76,7 +95,6 @@ Acceptance checks: a human can understand why an attack connected or failed; bot
 - La Perrera is an inter-promotional event/competition, not a promotion or a permanent roster.
 - Modern gladiator promotion is a specialised promotion within UG, with its own rules, equipment, disciplines and events—not a separate game bolted on.
 - Preserve upstream attribution and licensing. Keep all adaptation work on UG branches; do not overwrite the upstream creator's repository.
-
 
 ## Work recorded on branch `ug/3d-foundation-audit`
 
@@ -90,7 +108,6 @@ Acceptance checks: a human can understand why an attack connected or failed; bot
 - Added GUT tests for a scripted cover, the actual player input action, and the guarantee that holding block does not start a cover.
 
 **Validation status:** tests have been authored but are not yet confirmed passing. The original `main` branch has an Actions run in progress, but that run does not include this UG branch. A pull-request synchronization has now been requested so the same workflow can validate this branch. Do not treat this change as engine-verified until the GUT suite and a real match have run.
-
 
 ## Verification discipline
 
