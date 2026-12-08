@@ -12,20 +12,21 @@ const PAD := {
 	"run": JOY_BUTTON_B,
 	"block": JOY_BUTTON_RIGHT_SHOULDER,
 	"taunt": JOY_BUTTON_LEFT_SHOULDER,
+	"pin": JOY_BUTTON_LEFT_STICK,
 	"pause": JOY_BUTTON_START,
 }
 
 const KEYS := [
 	{"up": KEY_W, "down": KEY_S, "left": KEY_A, "right": KEY_D, "punch": KEY_J, "kick": KEY_I,
-	 "grapple": KEY_K, "run": KEY_L, "block": KEY_SPACE, "taunt": KEY_U, "pause": KEY_ESCAPE},
+	 "grapple": KEY_K, "run": KEY_L, "block": KEY_SPACE, "taunt": KEY_U, "pin": KEY_O, "pause": KEY_ESCAPE},
 	{"up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "punch": KEY_KP_1,
 	 "kick": KEY_KP_5, "grapple": KEY_KP_2, "run": KEY_KP_3, "block": KEY_KP_0, "taunt": KEY_KP_4,
-	 "pause": KEY_KP_ENTER},
+	 "pin": KEY_KP_6, "pause": KEY_KP_ENTER},
 ]
 
-const ACTIONS := ["up", "down", "left", "right", "punch", "kick", "grapple", "run", "block", "taunt", "pause"]
+const ACTIONS := ["up", "down", "left", "right", "punch", "kick", "grapple", "run", "block", "taunt", "pin", "pause"]
 ## The wrestling buttons (everything but movement and pause).
-const BUTTONS := ["punch", "kick", "grapple", "run", "block", "taunt"]
+const BUTTONS := ["punch", "kick", "grapple", "run", "block", "taunt", "pin"]
 
 # buttons that were down when a menu closed or an entrance was skipped: not the wrestler's
 # business until they are let go (see swallow_held)
@@ -130,9 +131,9 @@ func _live(action: StringName) -> bool:
 
 ## Human-readable control summary for the HUD help overlay.
 func describe(slot: int) -> String:
-	var lines := ["Gamepad %d: Stick move  X punch  Y kick  A grapple  B run  RB block  LB taunt" % (slot + 1)]
+	var lines := ["Gamepad %d: Stick move  X punch  Y kick  A grapple  B run  RB block  LB taunt  L3 pin" % (slot + 1)]
 	if slot == 0:
-		lines.append("Keyboard: WASD move  J punch  I kick  K grapple  L run  Space block  U taunt")
+		lines.append("Keyboard: WASD move  J punch  I kick  K grapple  L run  Space block  U taunt  O pin")
 	elif slot == 1:
-		lines.append("Keyboard: Arrows move  Num1 punch  Num5 kick  Num2 grapple  Num3 run  Num0 block  Num4 taunt")
+		lines.append("Keyboard: Arrows move  Num1 punch  Num5 kick  Num2 grapple  Num3 run  Num0 block  Num4 taunt  Num6 pin")
 	return "\n".join(lines)
