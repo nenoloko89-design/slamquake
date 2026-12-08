@@ -5,7 +5,7 @@ extends RefCounted
 var move := Vector3.ZERO      ## desired world-space direction, length 0..1
 var run_held := false
 var block_held := false
-var block_pressed := false    ## one-shot (pins a downed opponent)
+var block_pressed := false    ## one-shot used for timed parry/reversal input
 var punch := false            ## one-shot (this frame)
 var kick := false
 var grapple := false
