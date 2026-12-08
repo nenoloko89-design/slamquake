@@ -124,7 +124,7 @@ func test_illegal_man_cannot_pin() -> void:
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a2.controller as Scripted).press = "block"
+	(a2.controller as Scripted).press = "pin"
 	await wait_physics_frames(10)
 	assert_ne(a2.state, S.PINNING)
 
