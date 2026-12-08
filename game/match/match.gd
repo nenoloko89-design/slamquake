@@ -132,7 +132,7 @@ func _ready() -> void:
 			% [mv.call("tieup_punch"), mv.call("tieup_punch_dir"), mv.call("tieup_kick"), mv.call("tieup_kick_dir")]
 		+ " · taunt with SPECIAL = %s\n" % you.finisher_name()
 		+ "Tap block just before a hit lands to PARRY · tap block as they start a move on you to REVERSE\n"
-		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · L3 / O = PIN\n" % mv.call("ground_punch")
+		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · PIN button (L3 / O / Num6) = COVER\n" % mv.call("ground_punch")
 		+ "Push into the ropes to roll out · grapple near a corner to climb · grapple near a chair to pick it up")
 	hud.setup(wrestlers, "\n".join(help))
 	AudioDirector.crowd_ambience(true)
