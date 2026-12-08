@@ -89,7 +89,7 @@ Acceptance checks: a human can understand why an attack connected or failed; bot
 - Updated the in-match help and move-list help text.
 - Added GUT tests for a scripted cover, the actual player input action, and the guarantee that holding block does not start a cover.
 
-**Validation status:** the tests have been authored but have not yet been executed. The fork currently reports no GitHub Actions runs or commit statuses for this branch/PR, and the current work environment has no Godot runtime. Do not treat this change as engine-verified until the GUT suite and a real match have run.
+**Validation status:** tests have been authored but are not yet confirmed passing. The original `main` branch has an Actions run in progress, but that run does not include this UG branch. A pull-request synchronization has now been requested so the same workflow can validate this branch. Do not treat this change as engine-verified until the GUT suite and a real match have run.
 
 
 ## Verification discipline
@@ -101,4 +101,4 @@ A source-code audit is not a playable test. For each milestone, report separatel
 - actual in-engine play-test status and platform;
 - known limitations and unverified behaviour.
 
-Until Godot is installed and the project has been run, do not claim the adapted build is playable or visually validated.
+Until Godot has completed the project tests and the game has been run, do not claim the adapted build is playable or visually validated.
