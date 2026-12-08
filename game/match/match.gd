@@ -132,7 +132,7 @@ func _ready() -> void:
 			% [mv.call("tieup_punch"), mv.call("tieup_punch_dir"), mv.call("tieup_kick"), mv.call("tieup_kick_dir")]
 		+ " · taunt with SPECIAL = %s\n" % you.finisher_name()
 		+ "Tap block just before a hit lands to PARRY · tap block as they start a move on you to REVERSE\n"
-		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · block = PIN\n" % mv.call("ground_punch")
+		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · L3 / O = PIN\n" % mv.call("ground_punch")
 		+ "Push into the ropes to roll out · grapple near a corner to climb · grapple near a chair to pick it up")
 	hud.setup(wrestlers, "\n".join(help))
 	AudioDirector.crowd_ambience(true)
@@ -616,7 +616,7 @@ func _refresh_move_list() -> void:
 	_move_list_text[2].text = "\n".join(names)
 	var lines: Array[String] = [
 		"Block: hold to guard · tap just before a hit = PARRY · tap as a move starts on you = REVERSE",
-		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · block = PIN",
+		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · L3 / O = PIN",
 		"Grapple at a corner = climb · at a chair = pick it up · into the ropes = roll out"]
 	if tag_mode:
 		lines.append("Grapple at your corner = TAG · hit a pinner = SAVE")
