@@ -195,7 +195,7 @@ func test_pinning_the_legal_man_wins_for_the_team() -> void:
 	b1.health = 0.0
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a1.controller as Scripted).press = "block"
+	(a1.controller as Scripted).press = "pin"
 	assert_true(await _wait_until(func() -> bool: return m.winner != null, 60 * 8), "three count")
 	assert_eq(m.winner.team, 0)
 	assert_eq(a2.state, S.APRON, "the partner celebrates where they are")
