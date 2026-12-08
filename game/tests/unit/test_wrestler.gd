@@ -17,6 +17,7 @@ class Scripted:
 			"punch": punch = true
 			"kick": kick = true
 			"mash": mash = true
+			"pin": pin = true
 		press = ""
 
 var ring: Ring
@@ -46,6 +47,28 @@ func _spawn(at: Vector3, yaw: float) -> Wrestler:
 	w.global_position = at + Vector3.UP * Ring.canvas_height()
 	w.rotation.y = yaw
 	return w
+
+
+func test_dedicated_pin_input_starts_a_cover() -> void:
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	ca.press = "pin"
+	await wait_physics_frames(2)
+	assert_eq(a.state, Wrestler.State.PINNING, "pin input starts the cover")
+	assert_eq(b.state, Wrestler.State.PINNED, "the opponent is covered")
+
+
+func test_block_does_not_start_a_cover() -> void:
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	ca.hold_block = true
+	await wait_physics_frames(3)
+	assert_eq(a.state, Wrestler.State.BLOCK, "block remains a defensive action")
+	assert_eq(b.state, Wrestler.State.DOWN, "the downed opponent is not pinned")
 
 
 func test_jab_hits_opponent_in_front() -> void:
