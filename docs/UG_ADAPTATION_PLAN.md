@@ -86,6 +86,19 @@ The intended reference is the character-switching freedom of MDickie games, with
 
 This is a design specification, not a claim that switching, interference, referee control or social consequences are implemented in the current code.
 
+## Gladiator-promotion rules — Coliseo NeoRomano
+
+The Coliseo NeoRomano's gladiator bouts do **not** use a referee. This is a hard discipline/promotion rule, not a cosmetic change:
+
+- Do not spawn or assign the wrestling referee in Coliseo NeoRomano matches.
+- Do not use referee-dependent pin counts, count-outs, rope breaks, warnings or disqualifications as the default gladiator match resolution.
+- Gladiator match formats define their own end conditions (for example submission/mercy, incapacitation, surrender, boundary or an explicitly lethal stipulation).
+- If a defeated gladiator asks for mercy in a lethal bout, the decision belongs to the authority named by that event's rules (for example the lanista, event organiser, sponsor/guest with delegated authority, or the victor). It is not a referee decision.
+- The person with authority may grant or deny mercy; the outcome becomes a persistent match fact and can trigger social, political, financial and reputational consequences.
+- Referee control, referee misconduct and referee replacement/protest mechanics apply only to disciplines/events that actually appoint a referee. They must never be imposed on gladiator bouts.
+
+This does not remove the referee from conventional wrestling matches. SLAMQUAKE's existing referee remains useful for those rulesets; the UG match setup must select officials and finish logic by discipline/ruleset rather than assume every match has a referee.
+
 ## Design constraints
 
 - The player runs a promotion; they do not write the lives or predetermine the winners of its fighters.
