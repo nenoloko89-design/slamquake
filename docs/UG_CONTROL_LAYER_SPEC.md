@@ -1,0 +1,99 @@
+# UG — Scene Control Layer Specification
+
+Status: design specification only. No runtime implementation is claimed.
+
+## Purpose
+
+Define how the player can transfer direct control between eligible characters already present in a live match scene, without resetting their state or stopping the simulation.
+
+## Eligibility
+
+The scene exposes an explicit list of control candidates. A candidate is eligible only when all of the following are true:
+
+- The character has a live instance in the current match scene.
+- The character belongs to the player's side/corner, or has the special referee role.
+- The character is not an opponent or a member of the opposing corner.
+- The character's role permits the requested actions in the current context.
+
+Being on the promotion roster is not sufficient to become selectable. Off-screen roster members are never candidates.
+
+Initial supported roles:
+- Player-side active wrestler.
+- Player-side tag partner / corner wrestler physically present.
+- Player-side manager or cornerman physically present.
+- Match referee, as a separate role exception.
+
+## Control ownership
+
+Introduce a scene-level ControlCoordinator that owns the current player-controlled actor and the eligible candidate registry.
+
+The coordinator must not own combat decisions. It only routes player intent to the selected actor and updates control ownership.
+
+Each actor retains its own controller object and simulation state. On selection:
+1. Validate candidate identity, scene presence, side and role.
+2. Ask the outgoing actor to release transient player inputs.
+3. Replace only the outgoing actor's input source with its autonomous controller, preserving its current state, target, position, health, stamina, animation and ongoing action where safe.
+4. Attach the player input source to the incoming actor.
+5. Emit a control-transfer event containing old actor, new actor, timestamp and reason.
+
+No actor is despawned, recreated, teleported, healed, reset or removed from the simulation by switching.
+
+## Controller contract
+
+Keep the existing WrestlerController intent interface for wrestlers. Add a common scene-actor control adapter rather than forcing the referee to inherit from Wrestler or duplicating the wrestler combat state machine.
+
+The referee remains a Referee Node3D with its own officiating state machine. Player input may request role-appropriate referee actions, but the referee's autonomous officiating continues when the player is not controlling it.
+
+Referee control must not directly decide match outcomes. It may issue permitted officiating intents (move position, begin/stop/continue a count where rules allow, warn, inspect, signal, or respond to a protest). The match rules validate these intents and record the actual outcome. The player cannot use the referee controller to directly award a win or erase a valid result.
+
+## Role permissions
+
+Permissions are contextual and data-driven:
+- Wrestler: movement, legal combat actions, rule-dependent interference.
+- Corner member / manager: movement at ringside, distraction, verbal provocation, assistance or interference only where the rules and scene allow.
+- Referee: movement, count/inspection/communication/disciplinary intents; no wrestler attacks as a default action set.
+
+Attempted actions and successful outcomes are distinct events.
+
+## AI handoff
+
+The outgoing actor resumes autonomous behaviour on the next simulation update. It should receive a short handoff context (current opponent/target, current threat, role and match phase) but retain its own personality/AI state.
+
+The AI must not be reinitialized on every switch. If an actor is in a locked animation or paired grapple, switching must not cancel the move or break paired-state invariants. Input ownership changes immediately; the ongoing simulation action completes under normal engine rules.
+
+## Event and consequence record
+
+Every switch and intervention should create a structured event with:
+- match/event ID and simulation time;
+- actor and previous/new controller identity;
+- actor role and side;
+- action attempted and target;
+- whether the action was legal under current rules;
+- whether it was detected, by whom, and confidence/evidence;
+- outcome and any referee response.
+
+The manager/Nemesis layer consumes these facts later to update memories, trust, loyalty, grudges, reputation, disciplinary records and post-match reactions. It must not infer that an unseen action was witnessed.
+
+## Acceptance tests
+
+1. Switch player wrestler -> eligible own corner member -> referee -> wrestler without pausing or restarting the match.
+2. Outgoing actor continues under AI with unchanged health, stamina, position, match state and current paired action.
+3. Repeated switching does not create duplicate controllers, duplicate input, stale input or leaked nodes.
+4. Opponent and opposing-corner characters never appear in the candidate list and cannot be selected by forged IDs.
+5. Off-screen roster members never become candidates.
+6. Referee remains autonomous when not selected and resumes autonomy after handoff.
+7. Referee player intents are checked by match rules; they cannot directly set winner or bypass count rules.
+8. Manager/corner actions are role- and rules-gated.
+9. Attempts, witnesses, evidence and outcomes are recorded separately.
+10. CPU-vs-CPU matches and existing human-vs-CPU matches behave identically when no switch is requested.
+
+## Implementation order
+
+1. Add candidate identity/side/role metadata to scene entrants and referee.
+2. Implement coordinator and controller handoff for wrestler-to-wrestler switching only.
+3. Add lifecycle and regression tests; run existing full suite and soak test.
+4. Add referee adapter and constrained officiating intents.
+5. Add corner/manager role adapters and intervention intents.
+6. Connect event records to UG's shared simulation contract.
+
+Do not implement social consequences inside the 3D presentation layer. The combat scene records observable facts; the shared simulation decides persistent consequences.
