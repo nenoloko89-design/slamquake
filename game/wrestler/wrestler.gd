@@ -398,8 +398,8 @@ func _buffer_inputs(delta: float) -> void:
 	if controller.block_pressed:
 		_press_prev = _press_t
 		_press_t = _clock
-	for b in ["punch", "kick", "grapple", "block"]:
-		var pressed: bool = controller.get(b) if b != "block" else controller.block_pressed
+	for b in ["punch", "kick", "grapple", "block", "pin"]:
+		var pressed: bool = controller.block_pressed if b == "block" else controller.get(b)
 		if pressed:
 			_buffered = b
 			_buffer_time = INPUT_BUFFER
@@ -535,8 +535,8 @@ func _try_action(action: String) -> bool:
 		"grapple":
 			_try_grapple(target)
 			return true
-		"block":
-			# pinfalls only count in the ring
+		"pin":
+			# A dedicated input avoids confusing a defensive block/parry with a cover.
 			if downed and not outside and not target.outside and can_pin(target):
 				_start_paired("cover", target)
 				return true
