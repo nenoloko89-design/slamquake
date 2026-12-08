@@ -16,6 +16,7 @@ class Scripted:
 			"kick": kick = true
 			"grapple": grapple = true
 			"block": block_pressed = true
+			"pin": pin = true
 		press = ""
 
 var m: Match
@@ -104,7 +105,7 @@ func test_partner_breaks_up_a_pin() -> void:
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a1.controller as Scripted).press = "block"
+	(a1.controller as Scripted).press = "pin"
 	assert_true(await _wait_until(func() -> bool: return a1.state == S.PINNING, 60), "pinning")
 	_put(b2, a1.global_position + Vector3(0, 0, -0.9), Vector3.BACK)
 	b2._enter(S.IDLE)
