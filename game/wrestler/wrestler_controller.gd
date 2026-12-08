@@ -10,6 +10,7 @@ var punch := false            ## one-shot (this frame)
 var kick := false
 var grapple := false
 var taunt := false
+var pin := false             ## one-shot, separate from block/parry
 var mash := false             ## any button this frame (getting up, escapes)
 
 
@@ -31,5 +32,6 @@ func clear_one_shots() -> void:
 	kick = false
 	grapple = false
 	taunt = false
+	pin = false
 	mash = false
 	block_pressed = false
