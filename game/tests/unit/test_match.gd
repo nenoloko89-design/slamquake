@@ -407,7 +407,7 @@ func test_player_cannot_select_opposing_manager() -> void:
 func test_ringside_manager_cannot_walk_inside_the_ring_or_through_barricade() -> void:
 	var actor := RingsideActor.new()
 	actor.team = 0
-	m.add_child_autofree(actor)
+	add_child_autofree(actor)
 	await wait_physics_frames(2)
 	actor.global_position = Vector3(4.0, 0.0, -4.0)
 	actor.set_player_controlled(true)
