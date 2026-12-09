@@ -329,3 +329,36 @@ func test_character_switch_rejects_a_finished_partner() -> void:
 	m._player_actor_by_slot[0] = a
 	assert_false(m._switch_player_actor(0), "finished actors cannot receive player input")
 	assert_eq(m._player_actor_by_slot[0], a)
+
+
+
+func test_referee_player_adapter_only_moves_and_returns_control_to_fighter() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	assert_true(mm._enter_referee_control(0), "player can temporarily control referee positioning")
+	assert_true(mm.referee.player_controlled)
+	assert_true(fighter.controller is CpuController, "fighter continues under AI")
+	var before := mm.referee.global_position
+	mm.referee.set_manual_direction(Vector3.RIGHT)
+	mm.referee._physics_process(0.25)
+	assert_ne(mm.referee.global_position, before, "referee responds to movement input")
+	assert_eq(mm.referee.mode, Referee.Mode.FOLLOW, "manual positioning does not alter officiating state")
+	mm._exit_referee_control()
+	assert_false(mm.referee.player_controlled)
+	assert_true(fighter.controller is PlayerController, "control returns to the wrestler")
+	assert_eq(mm.control_events.size(), 2, "both role transitions are recorded")
+	assert_eq(mm.control_events[0]["type"], "enter_referee_control")
+	assert_eq(mm.control_events[1]["type"], "return_to_wrestler")
+
+
+func test_referee_rejects_player_control_during_a_pin_count() -> void:
+	var defender: Wrestler = m.wrestlers[1]
+	m.referee.start_count(defender)
+	assert_false(m.referee.set_player_controlled(true), "player cannot interrupt or falsify a count")
+	assert_false(m.referee.player_controlled)
