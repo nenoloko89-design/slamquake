@@ -35,3 +35,38 @@ jobs:
         run: godot --headless --path ug_visual_prototype --editor --quit
       - name: Run scene smoke test
         run: godot --headless --path ug_visual_prototype --quit-after 300
+
+  visual-preview:
+    needs: godot-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Godot and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+          tag="4.7.2-stable"
+          zip="Godot_v${tag}_linux.x86_64.zip"
+          base="https://github.com/godotengine/godot/releases/download/$tag"
+          curl -fsSL --retry 3 -o "$zip" "$base/$zip"
+          unzip -q "$zip" -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+      - name: Record original prototype scene
+        run: |
+          mkdir -p preview
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
+            export LIBGL_ALWAYS_SOFTWARE=1
+            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --quit-after 600 > /tmp/ug-godot.log 2>&1 &
+            game_pid=$!
+            sleep 3
+            ffmpeg -y -loglevel error -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" -t 8 -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p preview/ug_visual_prototype.mp4
+            wait "$game_pid"
+          '
+          test -s preview/ug_visual_prototype.mp4
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ug-visual-prototype-preview
+          path: preview/ug_visual_prototype.mp4
+          retention-days: 14
