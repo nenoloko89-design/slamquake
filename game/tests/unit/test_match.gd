@@ -472,3 +472,43 @@ func test_manager_rally_is_rejected_when_too_far() -> void:
 	assert_false(mm._try_manager_rally(0), "manager begins too far from the fighter")
 	assert_eq(fighter.momentum, before)
 	assert_true(mm.control_events.all(func(e: Dictionary) -> bool: return e["type"] != "manager_rally"))
+
+
+
+func test_manager_distraction_turns_referee_and_records_warning() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	var before := mm.referee.distraction_warnings
+	assert_true(mm._try_manager_distraction(0))
+	assert_eq(mm.referee.distraction_warnings, before + 1)
+	assert_eq(mm.control_events.back()["type"], "manager_distraction")
+	assert_true(mm.control_events.back()["warning_applied"])
+	assert_false(mm._try_manager_distraction(0), "distraction has a cooldown")
+
+
+func test_manager_distraction_cannot_interrupt_a_pin_count() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 1.0)
+	mm.referee.start_count(mm._player_actor_by_slot[1])
+	assert_false(mm._try_manager_distraction(0), "the count cannot be interrupted")
+	assert_eq(mm.referee.mode, Referee.Mode.TO_PIN)
+	assert_eq(mm.referee.distraction_warnings, 0)
