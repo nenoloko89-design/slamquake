@@ -1,6 +1,6 @@
 # UG — Scene Control Layer Specification
 
-Status: design specification only. No runtime implementation is claimed.
+Status: partially implemented. Runtime status and outstanding validation are recorded below; this document is not a completion claim.
 
 ## Purpose
 
@@ -130,7 +130,7 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - While controlling the manager, the active wrestler continues under CPU control. Movement is constrained to the ringside floor and cannot enter the ring or pass beyond the configured perimeter. Selecting the manager control again or returning to the wrestler restores player control.
 - The manager role handoff is recorded in the same session-local factual event stream.
 - Managers on the opposing side are not returned as selectable candidates.
-- This is presence and movement only. No distraction, corner advice, interference, attack, protest, or other match action is implemented yet. Manager/cornerman are not yet separate character rosters, and the manager actor currently has a generic identity/look.
+- The manager actor currently has a generic identity/look; manager/cornerman are not yet separate character rosters. Rally and referee distraction are implemented below, but corner advice, physical interference, attacks and protests are not.
 - Automated tests cover own-side selection, movement, return to wrestler, opposing-side exclusion and movement bounds. Visual/manual and Steam Deck validation remain outstanding.
 
 
@@ -148,6 +148,6 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - The referee only accepts it while in its normal FOLLOW state, not while approaching/counting a pin, watching a count-out or signaling a finish. It also rejects requests while player-controlled, already distracted, or more than 5.5 world units from the manager.
 - An accepted distraction makes the referee turn toward the manager briefly (1.35 seconds) while remaining in FOLLOW; it never pauses or alters a count, DQ check or match result.
 - Under Normal rules, each accepted distraction adds a referee warning level. Under No-DQ rules, it can still draw attention but does not add a rules warning. The event records whether a warning was applied and the resulting warning level. A 24-second manager cooldown prevents spam.
-- Automated tests cover accepted distraction/warning/cooldown and rejection during a pin count.
+- Automated tests cover accepted distraction/warning/cooldown, range rejection, No-DQ behavior, escalation to final warning and rejection during a pin count. The current CI run must pass before this increment is considered validated.
 
 - Warning escalation: the first accepted distraction under Normal rules is an official warning; the second is a final warning. This is recorded and shown in the HUD. It does not automatically award a DQ: any further enforcement must be a separate rules/official decision.
