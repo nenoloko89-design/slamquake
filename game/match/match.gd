@@ -51,6 +51,7 @@ var _match_elapsed_seconds := 0.0
 var _referee_control_slot := -1
 var ringside_actors: Array[RingsideActor] = []
 var _ringside_control_slot := -1
+var _manager_rally_cooldown := 0.0
 
 
 func _ready() -> void:
@@ -208,6 +209,7 @@ func _physics_process(delta: float) -> void:
 	if not get_tree().paused and not winner and not intro:
 		_match_elapsed_seconds += delta
 		_process_control_switches()
+		_manager_rally_cooldown = maxf(0.0, _manager_rally_cooldown - delta)
 	if tag_mode and not intro:
 		_update_tag_view()
 	if get_tree().paused or winner or intro:
@@ -239,6 +241,8 @@ func _process_control_switches() -> void:
 			elif _referee_control_slot == -1 and _ringside_control_slot in [-1, slot]:
 				_exit_ringside_control()
 				_enter_referee_control(slot)
+		if _ringside_control_slot == slot and InputRouter.pressed(slot, "taunt"):
+			_try_manager_rally(slot)
 		if InputRouter.pressed(slot, "switch"):
 			if _ringside_control_slot == slot:
 				_exit_ringside_control()
@@ -325,9 +329,39 @@ func _enter_ringside_control(slot: int) -> bool:
 	_ringside_control_slot = slot
 	_record_ringside_control_event("enter_manager_control", slot, fighter, actor)
 	InputRouter.swallow_held()
-	InputRouter.swallow_held()
 	if hud:
 		hud.banner("MANAGER CONTROL", 1.0)
+	return true
+
+
+
+func _try_manager_rally(slot: int) -> bool:
+	if slot != _ringside_control_slot or _manager_rally_cooldown > 0.0:
+		return false
+	var actor := _ringside_actor_for_slot(slot)
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	if actor.global_position.distance_to(fighter.global_position) > 9.0:
+		if hud:
+			hud.banner("TOO FAR FROM YOUR FIGHTER", 0.8)
+		return false
+	fighter.gain_momentum(10.0)
+	_manager_rally_cooldown = 18.0
+	actor.play_support_action("rally")
+	var record := {
+		"type": "manager_rally",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"manager_team": actor.team,
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"momentum_awarded": 10.0
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+	if hud:
+		hud.banner("CORNER RALLY  +10 MOMENTUM", 1.0)
 	return true
 
 
