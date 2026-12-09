@@ -53,18 +53,18 @@ jobs:
           unzip -q "$zip" -d "$HOME/godot"
           mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
           chmod +x "$HOME/godot/godot"
-      - name: Record original prototype scene
+      - name: Render deterministic gameplay preview inside Godot
         run: |
           mkdir -p preview
           xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
             export LIBGL_ALWAYS_SOFTWARE=1
-            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --quit-after 600 > /tmp/ug-godot.log 2>&1 &
-            game_pid=$!
-            sleep 3
-            ffmpeg -y -loglevel error -f x11grab -framerate 30 -video_size 1280x720 -i "$DISPLAY" -t 8 -an -c:v libx264 -preset ultrafast -pix_fmt yuv420p preview/ug_visual_prototype.mp4
-            wait "$game_pid"
+            export UG_PREVIEW=1
+            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie preview/ug_visual_prototype.avi --quit-after 300
           '
+          ffmpeg -y -i preview/ug_visual_prototype.avi -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p preview/ug_visual_prototype.mp4
           test -s preview/ug_visual_prototype.mp4
+          test "$(stat -c%s preview/ug_visual_prototype.mp4)" -gt 100000
+          ffprobe -v error -show_entries stream=width,height -of csv=p=0 preview/ug_visual_prototype.mp4 | grep -q "1280,720"
       - uses: actions/upload-artifact@v6
         with:
           name: ug-visual-prototype-preview
