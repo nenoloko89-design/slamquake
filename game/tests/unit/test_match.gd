@@ -466,6 +466,8 @@ func test_manager_rally_is_rejected_when_too_far() -> void:
 	await wait_physics_frames(3)
 	var fighter: Wrestler = mm._player_actor_by_slot[0]
 	assert_true(mm._enter_ringside_control(0))
+	var actor := mm._ringside_actor_for_slot(0)
+	actor.global_position = Vector3(20.0, 0.0, 20.0)
 	var before := fighter.momentum
 	assert_false(mm._try_manager_rally(0), "manager begins too far from the fighter")
 	assert_eq(fighter.momentum, before)
