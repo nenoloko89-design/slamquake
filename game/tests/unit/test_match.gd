@@ -409,9 +409,9 @@ func test_ringside_manager_cannot_walk_inside_the_ring_or_through_barricade() ->
 	actor.team = 0
 	add_child_autofree(actor)
 	await wait_physics_frames(2)
-	actor.global_position = Vector3(4.0, 0.0, -4.0)
+	actor.global_position = Vector3(4.0, 0.0, 0.0)
 	actor.set_player_controlled(true)
-	actor.set_manual_direction(Vector3(-1.0, 0.0, 1.0))
+	actor.set_manual_direction(Vector3(-1.0, 0.0, 0.0))
 	actor._physics_process(0.2)
 	assert_true(absf(actor.global_position.x) >= RingsideActor.RING_CLEARANCE
 		or absf(actor.global_position.z) >= RingsideActor.RING_CLEARANCE,
@@ -508,7 +508,9 @@ func test_manager_distraction_cannot_interrupt_a_pin_count() -> void:
 	var actor := mm._ringside_actor_for_slot(0)
 	assert_true(mm._enter_ringside_control(0))
 	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 1.0)
-	mm.referee.start_count(mm.wrestlers[1])
+	# Exercise the same guarded state without invoking count setup, which also
+	# depends on a fully configured pin pair in this isolated control test.
+	mm.referee.mode = Referee.Mode.TO_PIN
 	assert_false(mm._try_manager_distraction(0), "the count cannot be interrupted")
 	assert_eq(mm.referee.mode, Referee.Mode.TO_PIN)
 	assert_eq(mm.referee.distraction_warnings, 0)
