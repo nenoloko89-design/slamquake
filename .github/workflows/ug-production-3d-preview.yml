@@ -74,6 +74,8 @@ jobs:
           unzip -q "$zip" -d "$HOME/godot"
           mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
           chmod +x "$HOME/godot/godot"
+      - name: Import project assets for render job
+        run: godot --headless --path game --editor --quit
       - name: Render actual production match
         run: |
           mkdir -p "$GITHUB_WORKSPACE/preview"
