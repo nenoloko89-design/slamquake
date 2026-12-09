@@ -21,6 +21,10 @@ var _t := 0.0
 var _anim := ""
 var _want := Vector3.INF      # where he's walking to while following the action
 var _rethink := 0.0
+## The referee remains a Referee node/state machine; player input only steers positioning.
+var player_controlled := false
+var manual_direction := Vector3.ZERO
+const PLAYER_WALK := 3.2
 
 
 func _ready() -> void:
@@ -32,6 +36,8 @@ func _ready() -> void:
 
 ## Stand at the ropes nearest a wrestler on the floor (count-outs).
 func watch_outside(w: Wrestler) -> void:
+	player_controlled = false
+	manual_direction = Vector3.ZERO
 	if mode in [Mode.FOLLOW, Mode.WATCH_OUTSIDE]:
 		mode = Mode.WATCH_OUTSIDE
 		_pinned = w
@@ -44,6 +50,8 @@ func stop_watching() -> void:
 
 
 func start_count(pinned: Wrestler) -> void:
+	player_controlled = false
+	manual_direction = Vector3.ZERO
 	_pinned = pinned
 	count = 0
 	mode = Mode.TO_PIN
@@ -56,6 +64,8 @@ func stop_count() -> void:
 
 
 func signal_finish() -> void:
+	player_controlled = false
+	manual_direction = Vector3.ZERO
 	mode = Mode.SIGNAL
 	_t = 0.0
 	_play("ref_signal", 0.15)
@@ -65,7 +75,23 @@ func is_counting() -> bool:
 	return mode == Mode.COUNT
 
 
+## Toggle the referee's positioning-only player adapter. Match rules and count state stay autonomous.
+func set_player_controlled(enabled: bool) -> bool:
+	if enabled and mode != Mode.FOLLOW:
+		return false
+	player_controlled = enabled
+	manual_direction = Vector3.ZERO
+	return true
+
+
+func set_manual_direction(direction: Vector3) -> void:
+	manual_direction = direction.limit_length(1.0) if player_controlled else Vector3.ZERO
+
+
 func _physics_process(delta: float) -> void:
+	if player_controlled and mode == Mode.FOLLOW:
+		_manual_control(delta)
+		return
 	match mode:
 		Mode.FOLLOW: _follow(delta)
 		Mode.TO_PIN: _to_pin(delta)
@@ -77,6 +103,20 @@ func _physics_process(delta: float) -> void:
 			_t += delta
 			if _t > 1.6:
 				_play("idle", 0.2)
+
+
+func _manual_control(delta: float) -> void:
+	var direction := manual_direction
+	direction.y = 0.0
+	if direction.length_squared() < 0.0001:
+		_play("idle", 0.2)
+		return
+	var target := _clamp_inside(global_position + direction.normalized() * PLAYER_WALK * delta)
+	var displacement := target - global_position
+	global_position = target
+	_face(global_position + displacement)
+	_play("walk", 0.2)
+	model.anim_player.speed_scale = 0.9
 
 
 func _follow(delta: float) -> void:
