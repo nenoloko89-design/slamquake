@@ -71,7 +71,9 @@ func _physics_process(delta: float) -> void:
 	next.z = clampf(next.z, -RINGSIDE_LIMIT, RINGSIDE_LIMIT)
 	# Support staff stay on the floor outside the ring ropes; they cannot enter the canvas.
 	if absf(next.x) < RING_CLEARANCE and absf(next.z) < RING_CLEARANCE:
-		if absf(global_position.x) >= absf(global_position.z):
+		# Project onto the nearest edge using the attempted destination, not the
+		# previous position; this also handles diagonal approaches deterministically.
+		if absf(next.x) >= absf(next.z):
 			next.x = signf(global_position.x) * (RING_CLEARANCE + 0.02)
 		else:
 			next.z = signf(global_position.z) * (RING_CLEARANCE + 0.02)
