@@ -47,6 +47,8 @@ var _cpu_controller_by_actor: Dictionary = {}
 ## Session-local factual events. A later shared simulation adapter persists/consumes these.
 var control_events: Array[Dictionary] = []
 var _match_elapsed_seconds := 0.0
+## Slot temporarily controlling the referee; -1 means normal wrestler control.
+var _referee_control_slot := -1
 
 
 func _ready() -> void:
@@ -223,7 +225,79 @@ func _physics_process(delta: float) -> void:
 func _process_control_switches() -> void:
 	for slot in InputRouter.SLOTS:
 		if InputRouter.pressed(slot, "switch"):
-			_switch_player_actor(slot)
+			if _referee_control_slot == slot:
+				_exit_referee_control()
+			elif _referee_control_slot == -1 and _player_actor_by_slot.has(slot):
+				if tag_mode:
+					_switch_player_actor(slot)
+				else:
+					_enter_referee_control(slot)
+	if _referee_control_slot != -1:
+		var v := InputRouter.move_vector(_referee_control_slot)
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var forward := -cam.global_basis.z
+			forward.y = 0.0
+			forward = forward.normalized()
+			var right := forward.cross(Vector3.UP)
+			referee.set_manual_direction((right * v.x - forward * v.y).limit_length(1.0))
+		else:
+			referee.set_manual_direction(Vector3(v.x, 0.0, v.y).limit_length(1.0))
+
+
+func _enter_referee_control(slot: int) -> bool:
+	if _referee_control_slot != -1 or not _player_actor_by_slot.has(slot):
+		return false
+	if not referee.set_player_controlled(true):
+		return false
+	var fighter: Wrestler = _player_actor_by_slot[slot]
+	if not is_instance_valid(fighter) or fighter.match_over:
+		referee.set_player_controlled(false)
+		return false
+	if fighter.controller:
+		fighter.controller.release()
+	var fighter_id := fighter.get_instance_id()
+	var cpu: WrestlerController = _cpu_controller_by_actor.get(fighter_id)
+	if cpu == null:
+		var entry := Roster.get_entry(int(fighter.get_meta("roster", 0)))
+		cpu = CpuController.new(2, 0, CpuController.style_for(entry))
+		_cpu_controller_by_actor[fighter_id] = cpu
+	fighter.controller = cpu
+	_referee_control_slot = slot
+	_record_referee_control_event("enter_referee_control", slot, fighter)
+	if hud:
+		hud.banner("REFEREE CONTROL", 1.0)
+	return true
+
+
+func _exit_referee_control() -> void:
+	if _referee_control_slot == -1:
+		return
+	var slot := _referee_control_slot
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	referee.set_player_controlled(false)
+	if is_instance_valid(fighter) and not fighter.match_over:
+		if fighter.controller:
+			fighter.controller.release()
+		fighter.controller = PlayerController.new(slot)
+		_record_referee_control_event("return_to_wrestler", slot, fighter)
+	_referee_control_slot = -1
+	if hud:
+		hud.banner("WRESTLER CONTROL", 0.8)
+
+
+func _record_referee_control_event(event_type: String, slot: int, fighter: Wrestler) -> void:
+	var record := {
+		"type": event_type,
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"actor": "referee",
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"referee_mode": referee.mode
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
 
 
 func _switch_player_actor(slot: int) -> bool:
@@ -316,6 +390,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_pin_started(attacker: Wrestler, defender: Wrestler) -> void:
 	if winner:
 		return
+	_exit_referee_control()
 	_pin = {"attacker": attacker, "defender": defender}
 	replay.mark("pin")
 	referee.start_count(defender)
@@ -363,6 +438,7 @@ func _count_out(delta: float) -> void:
 		_count_t = 0.0
 		referee.stop_watching()
 		return
+	_exit_referee_control()
 	referee.watch_outside(out[0])
 	_count_t += delta
 	if _count_t >= count_period:
@@ -392,6 +468,7 @@ func _near_ropes(w: Wrestler) -> bool:
 
 
 func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
+	_exit_referee_control()
 	winner = win if win else lose if lose else wrestlers[0]
 	_winning_team = win.team if win else -1
 	finish_reason = reason if reason != "" else "PINFALL"
