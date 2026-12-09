@@ -354,6 +354,7 @@ func _record_ringside_control_event(event_type: String, slot: int, fighter: Wres
 		"simulation_time": _match_elapsed_seconds,
 		"input_slot": slot,
 		"actor": actor.role,
+		"actor_name": actor.display_name,
 		"actor_team": actor.team,
 		"fighter": fighter.display_name,
 		"fighter_roster": int(fighter.get_meta("roster", -1))
@@ -363,7 +364,7 @@ func _record_ringside_control_event(event_type: String, slot: int, fighter: Wres
 
 
 func _enter_referee_control(slot: int) -> bool:
-	if _referee_control_slot != -1 or not _player_actor_by_slot.has(slot):
+	if _referee_control_slot != -1 or _ringside_control_slot != -1 or not _player_actor_by_slot.has(slot):
 		return false
 	if not referee.set_player_controlled(true):
 		return false
