@@ -4,6 +4,7 @@ extends Node3D
 # Built from original primitive geometry; no SLAMQUAKE scenes, models or scripts are used.
 # Preview captures use a deterministic demo path so the recorded clip shows live actions.
 # Recording output is written to the CI workspace preview folder.
+# CI forces Mesa llvmpipe to render the original 3D scene.
 
 const RING_HALF := 4.0
 const PLAYER_SPEED := 3.2
