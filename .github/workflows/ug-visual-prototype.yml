@@ -1,0 +1,37 @@
+name: UG visual prototype smoke test
+
+on:
+  push:
+    branches: [ug/own-visual-prototype]
+    paths:
+      - "ug_visual_prototype/**"
+      - ".github/workflows/ug-visual-prototype.yml"
+  pull_request:
+    paths:
+      - "ug_visual_prototype/**"
+      - ".github/workflows/ug-visual-prototype.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  godot-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Godot 4.7.2
+        run: |
+          tag="4.7.2-stable"
+          zip="Godot_v${tag}_linux.x86_64.zip"
+          base="https://github.com/godotengine/godot/releases/download/$tag"
+          curl -fsSL --retry 3 -o "$zip" "$base/$zip"
+          unzip -q "$zip" -d "$HOME/godot"
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+      - name: Parse and import project
+        run: godot --headless --path ug_visual_prototype --editor --quit
+      - name: Run scene smoke test
+        run: godot --headless --path ug_visual_prototype --quit-after 300
