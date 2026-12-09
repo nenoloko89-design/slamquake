@@ -434,3 +434,39 @@ func test_second_player_cannot_steal_active_manager_or_referee_role() -> void:
 	assert_false(mm._enter_ringside_control(1), "another slot cannot steal manager control")
 	assert_eq(mm._ringside_control_slot, 0)
 	assert_eq(mm._referee_control_slot, -1)
+
+
+func test_manager_rally_adds_limited_momentum_and_records_fact() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = fighter.global_position + Vector3(0.0, 0.0, 1.0)
+	var before := fighter.momentum
+	assert_true(mm._try_manager_rally(0))
+	assert_almost_eq(fighter.momentum, minf(before + 10.0, Wrestler.MOMENTUM_MAX), 0.01)
+	assert_eq(mm.control_events.back()["type"], "manager_rally")
+	assert_false(mm._try_manager_rally(0), "rally is on cooldown")
+	assert_almost_eq(fighter.momentum, minf(before + 10.0, Wrestler.MOMENTUM_MAX), 0.01)
+
+
+func test_manager_rally_is_rejected_when_too_far() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	assert_true(mm._enter_ringside_control(0))
+	var before := fighter.momentum
+	assert_false(mm._try_manager_rally(0), "manager begins too far from the fighter")
+	assert_eq(fighter.momentum, before)
+	assert_true(mm.control_events.all(func(e: Dictionary) -> bool: return e["type"] != "manager_rally"))
