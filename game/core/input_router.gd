@@ -134,9 +134,9 @@ func _live(action: StringName) -> bool:
 
 ## Human-readable control summary for the HUD help overlay.
 func describe(slot: int) -> String:
-	var lines := ["Gamepad %d: Stick move  X punch  Y kick  A grapple  B run  RB block  LB taunt  L3 pin  R3 switch fighter  Back referee  Guide manager  Punch distract referee  LB rally" % (slot + 1)]
+	var lines := ["Gamepad %d: Stick move  X punch  Y kick  A grapple  B run  RB block  LB taunt  L3 pin  R3 switch fighter  Back referee  Guide manager  (as manager: X distract referee, LB rally)" % (slot + 1)]
 	if slot == 0:
-		lines.append("Keyboard: WASD move  J punch  I kick  K grapple  L run  Space block  U taunt  O pin  P switch fighter  ; referee  M manager  J distract referee  U rally")
+		lines.append("Keyboard: WASD move  J punch  I kick  K grapple  L run  Space block  U taunt  O pin  P switch fighter  ; referee  M manager  (as manager: J distract referee, U rally)")
 	elif slot == 1:
-		lines.append("Keyboard: Arrows move  Num1 punch  Num5 kick  Num2 grapple  Num3 run  Num0 block  Num4 taunt  Num6 pin  Num7 switch fighter  Num9 referee  Num8 manager  Num1 distract referee  Num4 rally")
+		lines.append("Keyboard: Arrows move  Num1 punch  Num5 kick  Num2 grapple  Num3 run  Num0 block  Num4 taunt  Num6 pin  Num7 switch fighter  Num9 referee  Num8 manager  (as manager: Num1 distract referee, Num4 rally)")
 	return "\n".join(lines)
