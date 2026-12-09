@@ -400,7 +400,7 @@ func _try_manager_distraction(slot: int) -> bool:
 	if hud:
 		var message := "REFEREE DISTRACTED"
 		if bool(result.get("warning_applied", false)):
-			message += "  WARNING %d" % int(result.get("warning_level", 0))
+			message += "  %s" % ("FINAL WARNING" if int(result.get("warning_level", 0)) >= 2 else "WARNING")
 		else:
 			message += "  NO-DQ"
 		hud.banner(message, 1.0)
