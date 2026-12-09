@@ -419,3 +419,18 @@ func test_ringside_manager_cannot_walk_inside_the_ring_or_through_barricade() ->
 	assert_true(absf(actor.global_position.x) <= RingsideActor.RINGSIDE_LIMIT
 		and absf(actor.global_position.z) <= RingsideActor.RINGSIDE_LIMIT,
 		"support actor remains inside the ringside movement bounds")
+
+
+func test_second_player_cannot_steal_active_manager_or_referee_role() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	assert_true(mm._enter_ringside_control(0))
+	assert_false(mm._enter_referee_control(1), "another slot cannot interrupt manager control")
+	assert_false(mm._enter_ringside_control(1), "another slot cannot steal manager control")
+	assert_eq(mm._ringside_control_slot, 0)
+	assert_eq(mm._referee_control_slot, -1)
