@@ -21,3 +21,6 @@ Prototipo inicial de representación y bucle de combate. No es todavía el motor
 
 ## Ejecución
 Abrir esta carpeta como proyecto en Godot 4.x y ejecutar `main.tscn`.
+
+
+La comprobación automática del proyecto se ejecuta con Godot 4.7.2. El flujo de CI también genera un vídeo MP4 de 8 segundos de la escena cuando termina la prueba de humo.
