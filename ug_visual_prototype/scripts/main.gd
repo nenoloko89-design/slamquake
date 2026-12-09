@@ -191,9 +191,9 @@ func _build_arena() -> void:
 
     var camera := Camera3D.new()
     camera.position = Vector3(0.0, 8.6, 12.8)
-    camera.look_at(Vector3(0.0, 0.7, 0.0), Vector3.UP)
     camera.fov = 48.0
     add_child(camera)
+    camera.look_at(Vector3(0.0, 0.7, 0.0), Vector3.UP)
     camera.current = true
 
     var key_light := DirectionalLight3D.new()
