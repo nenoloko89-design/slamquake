@@ -24,6 +24,9 @@ var _rethink := 0.0
 ## The referee remains a Referee node/state machine; player input only steers positioning.
 var player_controlled := false
 var manual_direction := Vector3.ZERO
+var distraction_warnings := 0
+var _distraction_left := 0.0
+var _distraction_point := Vector3.ZERO
 const PLAYER_WALK := 3.2
 
 
@@ -88,7 +91,26 @@ func set_manual_direction(direction: Vector3) -> void:
 	manual_direction = direction.limit_length(1.0) if player_controlled else Vector3.ZERO
 
 
+## A ringside distraction only draws the referee's attention while the referee is free.
+## It never interrupts a count, count-out or finish sequence.
+func request_distraction(source_position: Vector3, apply_warning: bool) -> Dictionary:
+	if player_controlled or mode != Mode.FOLLOW or _distraction_left > 0.0:
+		return {"accepted": false, "warning_level": distraction_warnings, "warning_applied": false}
+	if global_position.distance_to(source_position) > 5.5:
+		return {"accepted": false, "warning_level": distraction_warnings, "warning_applied": false}
+	_distraction_point = source_position
+	_distraction_left = 1.35
+	if apply_warning:
+		distraction_warnings += 1
+	return {"accepted": true, "warning_level": distraction_warnings, "warning_applied": apply_warning}
+
+
 func _physics_process(delta: float) -> void:
+	if mode == Mode.FOLLOW and _distraction_left > 0.0:
+		_distraction_left = maxf(0.0, _distraction_left - delta)
+		_face(_distraction_point)
+		_play("idle", 0.15)
+		return
 	if player_controlled and mode == Mode.FOLLOW:
 		_manual_control(delta)
 		return
