@@ -55,13 +55,13 @@ jobs:
           chmod +x "$HOME/godot/godot"
       - name: Render deterministic gameplay preview inside Godot
         run: |
-          mkdir -p preview
+          mkdir -p "$GITHUB_WORKSPACE/preview"
           xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
             export LIBGL_ALWAYS_SOFTWARE=1
             export UG_PREVIEW=1
-            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie preview/ug_visual_prototype.avi --quit-after 300
+            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" --quit-after 300
           '
-          ffmpeg -y -i preview/ug_visual_prototype.avi -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p preview/ug_visual_prototype.mp4
+          ffmpeg -y -i "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p "$GITHUB_WORKSPACE/preview/ug_visual_prototype.mp4"
           test -s preview/ug_visual_prototype.mp4
           test "$(stat -c%s preview/ug_visual_prototype.mp4)" -gt 100000
           ffprobe -v error -show_entries stream=width,height -of csv=p=0 preview/ug_visual_prototype.mp4 | grep -q "1280,720"
