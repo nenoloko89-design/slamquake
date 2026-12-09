@@ -58,12 +58,23 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/preview"
           xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
             export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+            export MESA_GL_VERSION_OVERRIDE=3.3
             export UG_PREVIEW=1
-            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" --quit-after 300
+            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" --quit-after 300
           '
           ffmpeg -y -i "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p "$GITHUB_WORKSPACE/preview/ug_visual_prototype.mp4"
           test -s preview/ug_visual_prototype.mp4
-          test "$(stat -c%s preview/ug_visual_prototype.mp4)" -gt 100000
+          python3 - <<'PY'
+          import subprocess
+          from PIL import Image, ImageStat
+          subprocess.run(["ffmpeg", "-y", "-i", "preview/ug_visual_prototype.mp4", "-frames:v", "1", "preview/first-frame.png"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+          image = Image.open("preview/first-frame.png").convert("RGB")
+          mean = sum(ImageStat.Stat(image).mean) / 3
+          print(f"First frame mean brightness: {mean:.1f}")
+          if mean < 12:
+              raise SystemExit("Preview frame is black or nearly black")
+          PY
           ffprobe -v error -show_entries stream=width,height -of csv=p=0 preview/ug_visual_prototype.mp4 | grep -q "1280,720"
       - uses: actions/upload-artifact@v6
         with:
