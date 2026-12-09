@@ -508,7 +508,7 @@ func test_manager_distraction_cannot_interrupt_a_pin_count() -> void:
 	var actor := mm._ringside_actor_for_slot(0)
 	assert_true(mm._enter_ringside_control(0))
 	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 1.0)
-	mm.referee.start_count(mm._player_actor_by_slot[1])
+	mm.referee.start_count(mm.wrestlers[1])
 	assert_false(mm._try_manager_distraction(0), "the count cannot be interrupted")
 	assert_eq(mm.referee.mode, Referee.Mode.TO_PIN)
 	assert_eq(mm.referee.distraction_warnings, 0)
