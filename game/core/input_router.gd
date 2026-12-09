@@ -22,7 +22,7 @@ const KEYS := [
 	 "grapple": KEY_K, "run": KEY_L, "block": KEY_SPACE, "taunt": KEY_U, "pin": KEY_O, "switch": KEY_P, "pause": KEY_ESCAPE},
 	{"up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "punch": KEY_KP_1,
 	 "kick": KEY_KP_5, "grapple": KEY_KP_2, "run": KEY_KP_3, "block": KEY_KP_0, "taunt": KEY_KP_4,
-	 "pin": KEY_KP_6, "switch": KEY_P, "pause": KEY_KP_ENTER},
+	 "pin": KEY_KP_6, "switch": KEY_KP_7, "pause": KEY_KP_ENTER},
 ]
 
 const ACTIONS := ["up", "down", "left", "right", "punch", "kick", "grapple", "run", "block", "taunt", "pin", "switch", "pause"]
