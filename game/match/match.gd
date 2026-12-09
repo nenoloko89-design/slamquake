@@ -52,6 +52,7 @@ var _referee_control_slot := -1
 var ringside_actors: Array[RingsideActor] = []
 var _ringside_control_slot := -1
 var _manager_rally_cooldown := 0.0
+var _manager_distraction_cooldown := 0.0
 
 
 func _ready() -> void:
@@ -210,6 +211,7 @@ func _physics_process(delta: float) -> void:
 		_match_elapsed_seconds += delta
 		_process_control_switches()
 		_manager_rally_cooldown = maxf(0.0, _manager_rally_cooldown - delta)
+		_manager_distraction_cooldown = maxf(0.0, _manager_distraction_cooldown - delta)
 	if tag_mode and not intro:
 		_update_tag_view()
 	if get_tree().paused or winner or intro:
@@ -243,6 +245,8 @@ func _process_control_switches() -> void:
 				_enter_referee_control(slot)
 		if _ringside_control_slot == slot and InputRouter.pressed(slot, "taunt"):
 			_try_manager_rally(slot)
+		if _ringside_control_slot == slot and InputRouter.pressed(slot, "punch"):
+			_try_manager_distraction(slot)
 		if InputRouter.pressed(slot, "switch"):
 			if _ringside_control_slot == slot:
 				_exit_ringside_control()
@@ -362,6 +366,44 @@ func _try_manager_rally(slot: int) -> bool:
 	control_event_recorded.emit(record.duplicate(true))
 	if hud:
 		hud.banner("CORNER RALLY  +10 MOMENTUM", 1.0)
+	return true
+
+
+
+func _try_manager_distraction(slot: int) -> bool:
+	if slot != _ringside_control_slot or _manager_distraction_cooldown > 0.0:
+		return false
+	var actor := _ringside_actor_for_slot(slot)
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	var result := referee.request_distraction(actor.global_position, GameState.rules != "nodq")
+	if not bool(result.get("accepted", false)):
+		if hud:
+			hud.banner("REFEREE OUT OF REACH OR BUSY", 0.8)
+		return false
+	_manager_distraction_cooldown = 24.0
+	actor.play_support_action("rally")
+	var record := {
+		"type": "manager_distraction",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"manager_team": actor.team,
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"referee_warning": int(result.get("warning_level", 0)),
+		"warning_applied": bool(result.get("warning_applied", false)),
+		"referee_position": referee.global_position
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+	if hud:
+		var message := "REFEREE DISTRACTED"
+		if bool(result.get("warning_applied", false)):
+			message += "  WARNING %d" % int(result.get("warning_level", 0))
+		else:
+			message += "  NO-DQ"
+		hud.banner(message, 1.0)
 	return true
 
 
