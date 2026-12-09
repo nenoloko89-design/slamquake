@@ -34,7 +34,13 @@ jobs:
       - name: Parse and import project
         run: godot --headless --path ug_visual_prototype --editor --quit
       - name: Run scene smoke test
-        run: godot --headless --path ug_visual_prototype --quit-after 300
+        run: |
+          set -o pipefail
+          godot --headless --path ug_visual_prototype --quit-after 300 2>&1 | tee /tmp/ug-smoke.log
+          if grep -E "SCRIPT ERROR|ERROR:" /tmp/ug-smoke.log; then
+            echo "Godot reported runtime errors"
+            exit 1
+          fi
 
   visual-preview:
     needs: godot-smoke
@@ -61,7 +67,8 @@ jobs:
             export GALLIUM_DRIVER=llvmpipe
             export MESA_GL_VERSION_OVERRIDE=3.3
             export UG_PREVIEW=1
-            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" --quit-after 300
+            "$HOME/godot/godot" --path ug_visual_prototype --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" --quit-after 300 2>&1 | tee /tmp/ug-preview.log
+            if grep -E "SCRIPT ERROR|ERROR:" /tmp/ug-preview.log; then exit 1; fi
           '
           ffmpeg -y -i "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p "$GITHUB_WORKSPACE/preview/ug_visual_prototype.mp4"
           test -s preview/ug_visual_prototype.mp4
