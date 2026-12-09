@@ -6,6 +6,8 @@ extends Node3D
 ## normal rules by count-out (20 while on the floor) or disqualification (weapon shots).
 
 signal match_ended(winner: Wrestler)
+## Emitted when player control moves between live actors; the manager/Nemesis layer can consume these facts.
+signal control_event_recorded(record: Dictionary)
 
 const START_SPOTS := [Vector3(-1.5, 0, 0.5), Vector3(1.5, 0, -0.5), Vector3(-1.5, 0, -1.2), Vector3(1.5, 0, 1.2)]
 const COUNT_OUT := 20
@@ -42,6 +44,9 @@ var _end_menu: Control
 var _player_actor_by_slot: Dictionary = {}
 ## Retain CPU controllers to preserve their decision state across handoffs.
 var _cpu_controller_by_actor: Dictionary = {}
+## Session-local factual events. A later shared simulation adapter persists/consumes these.
+var control_events: Array[Dictionary] = []
+var _match_elapsed_seconds := 0.0
 
 
 func _ready() -> void:
@@ -196,6 +201,7 @@ func _process(delta: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not get_tree().paused and not winner and not intro:
+		_match_elapsed_seconds += delta
 		_process_control_switches()
 	if tag_mode and not intro:
 		_update_tag_view()
@@ -263,6 +269,22 @@ func _switch_player_actor(slot: int) -> bool:
 		_cpu_controller_by_actor[next_id] = CpuController.new(2, 0, CpuController.style_for(next_entry))
 	next.controller = PlayerController.new(slot)
 	_player_actor_by_slot[slot] = next
+	var event_record := {
+		"type": "control_transfer",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"team": current.team,
+		"from_actor": current.display_name,
+		"from_roster": int(current.get_meta("roster", -1)),
+		"from_controller": "player",
+		"from_next_controller": "cpu",
+		"to_actor": next.display_name,
+		"to_roster": int(next.get_meta("roster", -1)),
+		"to_previous_controller": "cpu",
+		"to_controller": "player"
+	}
+	control_events.append(event_record)
+	control_event_recorded.emit(event_record.duplicate(true))
 	InputRouter.swallow_held()
 	if hud:
 		hud.banner("CONTROL: " + next.display_name, 1.0)
