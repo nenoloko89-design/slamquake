@@ -402,3 +402,20 @@ func test_player_cannot_select_opposing_manager() -> void:
 	var opponent := mm.ringside_actors.filter(func(a: RingsideActor) -> bool: return a.team != mm._player_actor_by_slot[0].team)
 	assert_eq(opponent.size(), 1)
 	assert_ne(opponent[0], mm._ringside_actor_for_slot(0), "only own-side manager is returned")
+
+
+func test_ringside_manager_cannot_walk_inside_the_ring_or_through_barricade() -> void:
+	var actor := RingsideActor.new()
+	actor.team = 0
+	m.add_child_autofree(actor)
+	await wait_physics_frames(2)
+	actor.global_position = Vector3(4.0, 0.0, -4.0)
+	actor.set_player_controlled(true)
+	actor.set_manual_direction(Vector3(-1.0, 0.0, 1.0))
+	actor._physics_process(0.2)
+	assert_true(absf(actor.global_position.x) >= RingsideActor.RING_CLEARANCE
+		or absf(actor.global_position.z) >= RingsideActor.RING_CLEARANCE,
+		"support actor remains outside the ring ropes")
+	assert_true(absf(actor.global_position.x) <= RingsideActor.RINGSIDE_LIMIT
+		and absf(actor.global_position.z) <= RingsideActor.RINGSIDE_LIMIT,
+		"support actor remains inside the ringside movement bounds")
