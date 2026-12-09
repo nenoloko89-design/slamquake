@@ -6,6 +6,7 @@ extends Node3D
 # Recording output is written to the CI workspace preview folder.
 # CI forces Mesa llvmpipe to render the original 3D scene.
 # The capture pipeline checks frame brightness before publishing the clip.
+# Runtime smoke tests fail the workflow on any GDScript errors.
 
 const RING_HALF := 4.0
 const PLAYER_SPEED := 3.2
