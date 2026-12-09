@@ -230,13 +230,13 @@ func _process_control_switches() -> void:
 		if InputRouter.pressed(slot, "support") and _player_actor_by_slot.has(slot):
 			if _ringside_control_slot == slot:
 				_exit_ringside_control()
-			elif _ringside_control_slot == -1:
+			elif _ringside_control_slot == -1 and _referee_control_slot in [-1, slot]:
 				_exit_referee_control()
 				_enter_ringside_control(slot)
 		if InputRouter.pressed(slot, "referee") and _player_actor_by_slot.has(slot):
 			if _referee_control_slot == slot:
 				_exit_referee_control()
-			elif _referee_control_slot == -1:
+			elif _referee_control_slot == -1 and _ringside_control_slot in [-1, slot]:
 				_exit_ringside_control()
 				_enter_referee_control(slot)
 		if InputRouter.pressed(slot, "switch"):
