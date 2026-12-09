@@ -140,3 +140,12 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - A successful rally grants +10 momentum, plays the staff taunt animation and has an 18-second cooldown. It cannot change health, damage, count state, disqualification or match outcome directly.
 - Each rally is recorded as a `manager_rally` factual event with time, team, fighter and momentum amount.
 - Tests verify the momentum grant, cooldown, event record and distance rejection.
+
+
+## Manager distraction action
+
+- While controlling the manager, pressing Punch requests a ringside distraction of the referee.
+- The referee only accepts it while in its normal FOLLOW state, not while approaching/counting a pin, watching a count-out or signaling a finish. It also rejects requests while player-controlled, already distracted, or more than 5.5 world units from the manager.
+- An accepted distraction makes the referee turn toward the manager briefly (1.35 seconds) while remaining in FOLLOW; it never pauses or alters a count, DQ check or match result.
+- Under Normal rules, each accepted distraction adds a referee warning level. Under No-DQ rules, it can still draw attention but does not add a rules warning. The event records whether a warning was applied and the resulting warning level. A 24-second manager cooldown prevents spam.
+- Automated tests cover accepted distraction/warning/cooldown and rejection during a pin count.
