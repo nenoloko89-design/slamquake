@@ -277,7 +277,7 @@ func _switch_player_actor(slot: int) -> bool:
 		"from_actor": current.display_name,
 		"from_roster": int(current.get_meta("roster", -1)),
 		"from_controller": "player",
-		"from_next_controller": "cpu",
+		"from_controller_after": "cpu",
 		"to_actor": next.display_name,
 		"to_roster": int(next.get_meta("roster", -1)),
 		"to_previous_controller": "cpu",
