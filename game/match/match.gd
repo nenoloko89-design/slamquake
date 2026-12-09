@@ -325,6 +325,7 @@ func _enter_ringside_control(slot: int) -> bool:
 	_ringside_control_slot = slot
 	_record_ringside_control_event("enter_manager_control", slot, fighter, actor)
 	InputRouter.swallow_held()
+	InputRouter.swallow_held()
 	if hud:
 		hud.banner("MANAGER CONTROL", 1.0)
 	return true
@@ -344,6 +345,7 @@ func _exit_ringside_control() -> void:
 		fighter.controller = PlayerController.new(slot)
 		_record_ringside_control_event("return_to_wrestler", slot, fighter, actor)
 	_ringside_control_slot = -1
+	InputRouter.swallow_held()
 	if hud:
 		hud.banner("WRESTLER CONTROL", 0.8)
 
@@ -383,6 +385,7 @@ func _enter_referee_control(slot: int) -> bool:
 	fighter.controller = cpu
 	_referee_control_slot = slot
 	_record_referee_control_event("enter_referee_control", slot, fighter)
+	InputRouter.swallow_held()
 	if hud:
 		hud.banner("REFEREE CONTROL", 1.0)
 	return true
@@ -400,6 +403,7 @@ func _exit_referee_control() -> void:
 		fighter.controller = PlayerController.new(slot)
 		_record_referee_control_event("return_to_wrestler", slot, fighter)
 	_referee_control_slot = -1
+	InputRouter.swallow_held()
 	if hud:
 		hud.banner("WRESTLER CONTROL", 0.8)
 
