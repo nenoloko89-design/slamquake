@@ -97,3 +97,23 @@ The manager/Nemesis layer consumes these facts later to update memories, trust, 
 6. Connect event records to UG's shared simulation contract.
 
 Do not implement social consequences inside the 3D presentation layer. The combat scene records observable facts; the shared simulation decides persistent consequences.
+
+
+## Implementation status (2026-12-09)
+
+The first runtime increment is implemented in `game/match/match.gd` and `game/core/input_router.gd`:
+
+- In 2v2 tag matches, a player can transfer control between their own live wrestlers.
+- The outgoing wrestler receives autonomous CPU control; the incoming wrestler receives the player's input.
+- Existing CPU controller instances are retained and restored on handoff back.
+- Opponents are filtered by team; finished or out-of-scene wrestlers are rejected.
+- The dedicated switch input is R3 on a gamepad; keyboard P1 uses P and keyboard P2 uses keypad 7.
+- Each successful handoff appends a session-local `control_transfer` event and emits `control_event_recorded(record)`. It includes simulation time, input slot, team, actor/roster identities and controller ownership before/after.
+
+Important limitations:
+- The event list is currently in-memory and match-local. It is not yet persisted or forwarded to the manager/Nemesis system.
+- Switching to managers/cornermen/referee is not implemented.
+- Referee control remains autonomous; no player-issued officiating commands are exposed.
+- The handoff has automated unit coverage, but still needs a visual/manual test and Steam Deck input/performance validation.
+
+Do not mark the whole scene control layer complete until all acceptance tests above are implemented and audited.
