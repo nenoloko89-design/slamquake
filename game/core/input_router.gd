@@ -107,7 +107,7 @@ func held(slot: int, a: String) -> bool:
 
 
 func any_pressed(slot: int) -> bool:
-	for a in BUTTONS + ["switch"]:
+	for a in BUTTONS + ["switch", "referee", "support"]:
 		if pressed(slot, a):
 			return true
 	return false
