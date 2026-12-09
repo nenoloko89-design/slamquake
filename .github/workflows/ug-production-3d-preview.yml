@@ -41,7 +41,7 @@ jobs:
           chmod +x "$HOME/godot/godot"
           echo "$HOME/godot" >> "$GITHUB_PATH"
       - name: Import project assets
-        run: godot --headless --path game --editor --quit
+        run: "$HOME/godot/godot" --headless --path game --editor --quit
       - name: Run production combat scene
         run: |
           set -o pipefail
