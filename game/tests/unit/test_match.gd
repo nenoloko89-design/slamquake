@@ -531,6 +531,7 @@ func test_manager_distraction_under_no_dq_does_not_add_warning() -> void:
 	assert_eq(mm.referee.distraction_warnings, 0)
 	assert_false(mm.control_events.back()["warning_applied"])
 	assert_eq(mm.control_events.back()["type"], "manager_distraction")
+	GameState.rules = "normal"
 
 
 func test_manager_distraction_rejects_referee_out_of_range() -> void:
@@ -548,6 +549,7 @@ func test_manager_distraction_rejects_referee_out_of_range() -> void:
 	assert_false(mm._try_manager_distraction(0))
 	assert_eq(mm.referee.distraction_warnings, 0)
 	assert_true(mm.control_events.all(func(e: Dictionary) -> bool: return e["type"] != "manager_distraction"))
+	GameState.rules = "normal"
 
 
 
