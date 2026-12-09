@@ -247,17 +247,20 @@ func _switch_player_actor(slot: int) -> bool:
 
 	if current.controller:
 		current.controller.release()
-	var current_entry := Roster.get_entry(int(current.get_meta("roster", 0)))
-	var current_cpu := CpuController.new(2, 0, CpuController.style_for(current_entry))
-	_cpu_controller_by_actor[current.get_instance_id()] = current_cpu
+	var current_id := current.get_instance_id()
+	var current_cpu: WrestlerController = _cpu_controller_by_actor.get(current_id)
+	if current_cpu == null:
+		var current_entry := Roster.get_entry(int(current.get_meta("roster", 0)))
+		current_cpu = CpuController.new(2, 0, CpuController.style_for(current_entry))
+	_cpu_controller_by_actor.erase(current_id)
 	current.controller = current_cpu
 
 	var next_id := next.get_instance_id()
-	var next_controller: WrestlerController = _cpu_controller_by_actor.get(next_id)
-	if next_controller == null:
+	if next.controller and not (next.controller is PlayerController):
+		_cpu_controller_by_actor[next_id] = next.controller
+	else:
 		var next_entry := Roster.get_entry(int(next.get_meta("roster", 0)))
-		next_controller = CpuController.new(2, 0, CpuController.style_for(next_entry))
-	_cpu_controller_by_actor.erase(next_id)
+		_cpu_controller_by_actor[next_id] = CpuController.new(2, 0, CpuController.style_for(next_entry))
 	next.controller = PlayerController.new(slot)
 	_player_actor_by_slot[slot] = next
 	InputRouter.swallow_held()
