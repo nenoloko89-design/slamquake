@@ -44,7 +44,7 @@ var _end_menu: Control
 var _player_actor_by_slot: Dictionary = {}
 ## Retain CPU controllers to preserve their decision state across handoffs.
 var _cpu_controller_by_actor: Dictionary = {}
-## Session-local factual events. A later shared simulation adapter persists/consumes these.
+## Session-local factual events from fighter, referee and ringside-role handoffs. A later shared simulation adapter persists/consumes these.
 var control_events: Array[Dictionary] = []
 var _match_elapsed_seconds := 0.0
 ## Slot temporarily controlling the referee; -1 means normal wrestler control.
