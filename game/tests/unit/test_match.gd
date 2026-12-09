@@ -255,12 +255,14 @@ func test_cpu_drops_the_chair_when_the_opponent_is_down() -> void:
 func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fighter() -> void:
 	var a: Wrestler = m.wrestlers[0]
 	var b: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
 	a.team = 0
 	b.team = 0
 	a.teammate = b
 	b.teammate = a
 	a.controller = PlayerController.new(0)
 	b.controller = CpuController.new(3, 123, "technician")
+	var b_cpu: WrestlerController = b.controller
 	m._player_actor_by_slot[0] = a
 	m._cpu_controller_by_actor[b.get_instance_id()] = b.controller
 	a.global_position = Vector3(-1.0, Ring.canvas_height(), 0.0)
@@ -283,3 +285,4 @@ func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fi
 	assert_eq(m._player_actor_by_slot[0], a)
 	assert_true(a.controller is PlayerController)
 	assert_true(b.controller is CpuController)
+	assert_eq(b.controller, b_cpu, "the partner's existing CPU controller is restored")
