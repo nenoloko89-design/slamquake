@@ -362,3 +362,43 @@ func test_referee_rejects_player_control_during_a_pin_count() -> void:
 	m.referee.start_count(defender)
 	assert_false(m.referee.set_player_controlled(true), "player cannot interrupt or falsify a count")
 	assert_false(m.referee.player_controlled)
+
+
+
+func test_player_can_select_own_ringside_manager_and_return_to_wrestler() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var own_manager := mm._ringside_actor_for_slot(0)
+	assert_not_null(own_manager, "a manager is present on the player's side")
+	assert_eq(own_manager.team, fighter.team)
+	assert_true(mm._enter_ringside_control(0), "player can take control of their manager")
+	assert_true(own_manager.player_controlled)
+	assert_true(fighter.controller is CpuController, "wrestler continues under CPU control")
+	var before := own_manager.global_position
+	own_manager.set_manual_direction(Vector3.RIGHT)
+	own_manager._physics_process(0.25)
+	assert_ne(own_manager.global_position, before, "manager responds to movement input")
+	assert_true(mm.control_events.back()["type"] == "enter_manager_control")
+	mm._exit_ringside_control()
+	assert_false(own_manager.player_controlled)
+	assert_true(fighter.controller is PlayerController, "control returns to wrestler")
+	assert_eq(mm.control_events.back()["type"], "return_to_wrestler")
+
+
+func test_player_cannot_select_opposing_manager() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var opponent := mm.ringside_actors.filter(func(a: RingsideActor) -> bool: return a.team != mm._player_actor_by_slot[0].team)
+	assert_eq(opponent.size(), 1)
+	assert_ne(opponent[0], mm._ringside_actor_for_slot(0), "only own-side manager is returned")
