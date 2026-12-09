@@ -132,3 +132,11 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - Managers on the opposing side are not returned as selectable candidates.
 - This is presence and movement only. No distraction, corner advice, interference, attack, protest, or other match action is implemented yet. Manager/cornerman are not yet separate character rosters, and the manager actor currently has a generic identity/look.
 - Automated tests cover own-side selection, movement, return to wrestler, opposing-side exclusion and movement bounds. Visual/manual and Steam Deck validation remain outstanding.
+
+
+## Manager rally action
+
+- While controlling the own-side manager, pressing the taunt button triggers a corner rally if the manager is within 9 world units of the player's active fighter.
+- A successful rally grants +10 momentum, plays the staff taunt animation and has an 18-second cooldown. It cannot change health, damage, count state, disqualification or match outcome directly.
+- Each rally is recorded as a `manager_rally` factual event with time, team, fighter and momentum amount.
+- Tests verify the momentum grant, cooldown, event record and distance rejection.
