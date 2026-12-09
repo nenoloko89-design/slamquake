@@ -224,6 +224,11 @@ func _physics_process(delta: float) -> void:
 ## The outgoing fighter retains its live state and resumes autonomous CPU control.
 func _process_control_switches() -> void:
 	for slot in InputRouter.SLOTS:
+		if InputRouter.pressed(slot, "referee") and _player_actor_by_slot.has(slot):
+			if _referee_control_slot == slot:
+				_exit_referee_control()
+			elif _referee_control_slot == -1:
+				_enter_referee_control(slot)
 		if InputRouter.pressed(slot, "switch"):
 			if _referee_control_slot == slot:
 				_exit_referee_control()
