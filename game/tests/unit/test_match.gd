@@ -286,6 +286,12 @@ func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fi
 	assert_true(a.controller is PlayerController)
 	assert_true(b.controller is CpuController)
 	assert_eq(b.controller, b_cpu, "the partner's existing CPU controller is restored")
+	assert_eq(m.control_events.size(), 2, "both handoffs are recorded as factual events")
+	assert_eq(m.control_events[0]["type"], "control_transfer")
+	assert_eq(m.control_events[0]["from_actor"], a.display_name)
+	assert_eq(m.control_events[0]["to_actor"], b.display_name)
+	assert_eq(m.control_events[0]["from_controller_after"], "cpu")
+	assert_eq(m.control_events[0]["to_controller"], "player")
 
 
 
