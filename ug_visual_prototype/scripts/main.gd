@@ -101,9 +101,9 @@ func _update_rival(delta: float) -> void:
     if rival_hp <= 0.0 or player_hp <= 0.0:
         rival.walking = false
         return
-    var distance := rival.root.position.distance_to(player.root.position)
+    var distance: float = rival.root.position.distance_to(player.root.position)
     if distance > 1.48:
-        var direction := (player.root.position - rival.root.position).normalized()
+        var direction: Vector3 = (player.root.position - rival.root.position).normalized()
         rival.root.position += direction * AI_SPEED * delta
         rival.root.position.x = clampf(rival.root.position.x, -3.25, 3.25)
         rival.root.position.z = clampf(rival.root.position.z, -3.15, 3.15)
