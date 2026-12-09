@@ -65,16 +65,10 @@ jobs:
           '
           ffmpeg -y -i "$GITHUB_WORKSPACE/preview/ug_visual_prototype.avi" -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p "$GITHUB_WORKSPACE/preview/ug_visual_prototype.mp4"
           test -s preview/ug_visual_prototype.mp4
-          python3 - <<'PY'
-          import subprocess
-          from PIL import Image, ImageStat
-          subprocess.run(["ffmpeg", "-y", "-i", "preview/ug_visual_prototype.mp4", "-frames:v", "1", "preview/first-frame.png"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-          image = Image.open("preview/first-frame.png").convert("RGB")
-          mean = sum(ImageStat.Stat(image).mean) / 3
-          print(f"First frame mean brightness: {mean:.1f}")
-          if mean < 12:
-              raise SystemExit("Preview frame is black or nearly black")
-          PY
+          ffmpeg -y -i preview/ug_visual_prototype.mp4 -vf "signalstats,metadata=print:file=/tmp/ug-frame-stats.txt" -frames:v 1 -f null - >/dev/null 2>&1
+          yavg="$(grep 'lavfi.signalstats.YAVG' /tmp/ug-frame-stats.txt | tail -1 | cut -d= -f2)"
+          echo "First frame average luma: $yavg"
+          awk -v y="$yavg" 'BEGIN { if (y == "" || y < 12) exit 1 }'
           ffprobe -v error -show_entries stream=width,height -of csv=p=0 preview/ug_visual_prototype.mp4 | grep -q "1280,720"
       - uses: actions/upload-artifact@v6
         with:
