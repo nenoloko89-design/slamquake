@@ -120,3 +120,15 @@ Important limitations:
 - The handoff has automated unit coverage, but still needs a visual/manual test and Steam Deck input/performance validation.
 
 Do not mark the whole scene control layer complete until all acceptance tests above are implemented and audited.
+
+
+## Ringside manager actor increment (2026-12-09)
+
+- A separate `RingsideActor` Node3D now represents a non-combat manager. It uses the generated character rig but has no Wrestler health, move set, pin state, opponent list or authority over match outcomes.
+- One manager is spawned physically at ringside for each team, with team-coloured staff attire.
+- Keyboard player 1 selects the manager with M; keyboard player 2 uses keypad 8; gamepad uses Guide. Back/Select remains referee control; R3 remains the tag partner switch.
+- While controlling the manager, the active wrestler continues under CPU control. Movement is constrained to the ringside floor and cannot enter the ring or pass beyond the configured perimeter. Selecting the manager control again or returning to the wrestler restores player control.
+- The manager role handoff is recorded in the same session-local factual event stream.
+- Managers on the opposing side are not returned as selectable candidates.
+- This is presence and movement only. No distraction, corner advice, interference, attack, protest, or other match action is implemented yet. Manager/cornerman are not yet separate character rosters, and the manager actor currently has a generic identity/look.
+- Automated tests cover own-side selection, movement, return to wrestler, opposing-side exclusion and movement bounds. Visual/manual and Steam Deck validation remain outstanding.
