@@ -15,6 +15,7 @@ const RINGSIDE_LIMIT := 5.75
 var model: WrestlerModel
 var player_controlled := false
 var manual_direction := Vector3.ZERO
+var _action_left := 0.0
 
 
 func _ready() -> void:
@@ -47,8 +48,17 @@ func set_manual_direction(direction: Vector3) -> void:
 	manual_direction = direction.limit_length(1.0) if player_controlled else Vector3.ZERO
 
 
+func play_support_action(action: String) -> void:
+	if action == "rally":
+		_action_left = 1.0
+		model.play("taunt", 0.1)
+
+
 func _physics_process(delta: float) -> void:
 	if not player_controlled:
+		return
+	_action_left = maxf(0.0, _action_left - delta)
+	if _action_left > 0.0:
 		return
 	var direction := manual_direction
 	direction.y = 0.0
