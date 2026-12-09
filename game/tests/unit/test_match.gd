@@ -286,3 +286,40 @@ func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fi
 	assert_true(a.controller is PlayerController)
 	assert_true(b.controller is CpuController)
 	assert_eq(b.controller, b_cpu, "the partner's existing CPU controller is restored")
+
+
+
+func test_character_switch_is_rejected_outside_tag_matches() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	a.controller = PlayerController.new(0)
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "1v1 does not expose a nonexistent partner")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(a.controller is PlayerController)
+
+
+func test_character_switch_never_selects_an_opponent() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var opponent: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
+	a.team = 0
+	opponent.team = 1
+	a.controller = PlayerController.new(0)
+	opponent.controller = CpuController.new(2)
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "opponents are not valid candidates")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(opponent.controller is CpuController)
+
+
+func test_character_switch_rejects_a_finished_partner() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var b: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
+	a.team = 0
+	b.team = 0
+	a.controller = PlayerController.new(0)
+	b.match_over = true
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "finished actors cannot receive player input")
+	assert_eq(m._player_actor_by_slot[0], a)
