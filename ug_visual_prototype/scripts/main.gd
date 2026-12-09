@@ -27,8 +27,12 @@ var hud_player: Label
 var hud_rival: Label
 var hud_message: Label
 var hud_controls: Label
+var preview_mode := false
+var preview_attack_done := false
+var preview_rally_done := false
 
 func _ready() -> void:
+    preview_mode = OS.has_environment("UG_PREVIEW")
     _build_arena()
     player = _make_fighter("Vega", Color(0.10, 0.48, 0.92), Vector3(-1.25, 0.42, 0.55), true)
     rival = _make_fighter("Brutus", Color(0.78, 0.16, 0.12), Vector3(1.25, 0.42, -0.55), false)
@@ -46,6 +50,8 @@ func _process(delta: float) -> void:
     manager_rally = maxf(0.0, manager_rally - delta)
     message_time = maxf(0.0, message_time - delta)
 
+    if preview_mode:
+        _run_preview()
     _move_player(delta)
     _update_rival(delta)
     _animate_fighter(player, delta, player_attack, player_hit, true)
@@ -62,6 +68,15 @@ func _unhandled_input(event: InputEvent) -> void:
             _manager_rally()
 
 func _move_player(delta: float) -> void:
+    if preview_mode:
+        var demo_target := Vector3(0.25, 0.42, 0.35)
+        if elapsed < 3.8:
+            player.root.position = player.root.position.move_toward(demo_target, PLAYER_SPEED * delta)
+            player.walking = true
+        else:
+            player.walking = false
+        _face(player.root, rival.root.position)
+        return
     var direction := Vector3.ZERO
     if Input.is_key_pressed(KEY_A): direction.x -= 1.0
     if Input.is_key_pressed(KEY_D): direction.x += 1.0
@@ -94,6 +109,14 @@ func _update_rival(delta: float) -> void:
         if rival_attack <= 0.0 and randf() < delta * 0.72:
             _try_rival_attack()
     _face(rival.root, player.root.position)
+
+func _run_preview() -> void:
+    if elapsed > 4.2 and not preview_attack_done:
+        preview_attack_done = true
+        _try_player_attack()
+    if elapsed > 6.4 and not preview_rally_done:
+        preview_rally_done = true
+        _manager_rally()
 
 func _try_player_attack() -> void:
     if player_hp <= 0.0 or rival_hp <= 0.0 or player_attack > 0.12:
