@@ -249,3 +249,37 @@ func test_cpu_drops_the_chair_when_the_opponent_is_down() -> void:
 		asked = asked or cpu.grapple
 	w.held_item = null
 	assert_true(asked, "it lets go of the chair to get on with the ground game")
+
+
+
+func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fighter() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var b: Wrestler = m.wrestlers[1]
+	a.team = 0
+	b.team = 0
+	a.teammate = b
+	b.teammate = a
+	a.controller = PlayerController.new(0)
+	b.controller = CpuController.new(3, 123, "technician")
+	m._player_actor_by_slot[0] = a
+	m._cpu_controller_by_actor[b.get_instance_id()] = b.controller
+	a.global_position = Vector3(-1.0, Ring.canvas_height(), 0.0)
+	b.global_position = Vector3(1.0, Ring.canvas_height(), 0.0)
+	var a_position := a.global_position
+	var b_position := b.global_position
+	var a_health := a.health
+	var b_health := b.health
+
+	assert_true(m._switch_player_actor(0), "the partner on the player's side is selectable")
+	assert_eq(m._player_actor_by_slot[0], b)
+	assert_true(b.controller is PlayerController)
+	assert_true(a.controller is CpuController, "the abandoned fighter resumes CPU control")
+	assert_eq(a.global_position, a_position, "switching does not teleport the outgoing fighter")
+	assert_eq(b.global_position, b_position, "switching does not teleport the incoming fighter")
+	assert_eq(a.health, a_health, "switching does not heal the outgoing fighter")
+	assert_eq(b.health, b_health, "switching does not heal the incoming fighter")
+
+	assert_true(m._switch_player_actor(0), "the player can switch back")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(a.controller is PlayerController)
+	assert_true(b.controller is CpuController)
