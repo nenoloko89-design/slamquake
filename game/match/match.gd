@@ -38,6 +38,10 @@ var _move_list: Control
 var _move_list_text: Array[Label] = []   # header, inputs column, moves column, footer
 var _move_list_who := 0
 var _end_menu: Control
+## Input slot -> currently controlled wrestler. The actor left behind resumes CPU control.
+var _player_actor_by_slot: Dictionary = {}
+## Retain CPU controllers to preserve their decision state across handoffs.
+var _cpu_controller_by_actor: Dictionary = {}
 
 
 func _ready() -> void:
@@ -71,9 +75,11 @@ func _ready() -> void:
 		w.ring = ring
 		if e["control"] == "human":
 			w.controller = PlayerController.new(e["slot"])
+			_player_actor_by_slot[int(e["slot"])] = w
 			help.append("P%d  " % (e["slot"] + 1) + InputRouter.describe(e["slot"]).replace("\n", "\n      "))
 		else:
 			w.controller = CpuController.new(e["difficulty"], 0, CpuController.style_for(entry))
+			_cpu_controller_by_actor[w.get_instance_id()] = w.controller
 			w.infinite_health = e["difficulty"] == 0
 		add_child(w)
 		w.model.set_belt(int(GameState.belts.get(entry["id"], 0)))   # champions wear their belts to the ring
@@ -134,6 +140,8 @@ func _ready() -> void:
 		+ "Tap block just before a hit lands to PARRY · tap block as they start a move on you to REVERSE\n"
 		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · PIN button (L3 / O / Num6) = COVER\n" % mv.call("ground_punch")
 		+ "Push into the ropes to roll out · grapple near a corner to climb · grapple near a chair to pick it up")
+	if tag_mode and not _player_actor_by_slot.is_empty():
+		help.append("R3 / P: switch control to your partner; the previous fighter continues under AI")
 	hud.setup(wrestlers, "\n".join(help))
 	AudioDirector.crowd_ambience(true)
 	# the director keeps listening for unpause; everything else freezes
@@ -187,6 +195,8 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not get_tree().paused and not winner and not intro:
+		_process_control_switches()
 	if tag_mode and not intro:
 		_update_tag_view()
 	if get_tree().paused or winner or intro:
@@ -199,6 +209,61 @@ func _physics_process(delta: float) -> void:
 	if referee.is_counting() and _near_ropes(d):
 		hud.banner("ROPE BREAK!", 1.2)
 		d.kick_out()
+
+
+
+## Transfer a player's input to another live wrestler on the same side.
+## The outgoing fighter retains its live state and resumes autonomous CPU control.
+func _process_control_switches() -> void:
+	for slot in InputRouter.SLOTS:
+		if InputRouter.pressed(slot, "switch"):
+			_switch_player_actor(slot)
+
+
+func _switch_player_actor(slot: int) -> bool:
+	if not tag_mode or not _player_actor_by_slot.has(slot):
+		return false
+	var current: Wrestler = _player_actor_by_slot[slot]
+	if not is_instance_valid(current) or current.match_over:
+		return false
+	var candidates: Array[Wrestler] = []
+	for fighter in wrestlers:
+		if fighter == current or not is_instance_valid(fighter) or not fighter.is_inside_tree():
+			continue
+		if fighter.match_over or fighter.team != current.team:
+			continue
+		if fighter.controller is PlayerController and fighter.controller.slot != slot:
+			continue
+		candidates.append(fighter)
+	if candidates.is_empty():
+		return false
+	var current_index := wrestlers.find(current)
+	var next: Wrestler = candidates[0]
+	for offset in range(1, wrestlers.size() + 1):
+		var candidate: Wrestler = wrestlers[(current_index + offset) % wrestlers.size()]
+		if candidates.has(candidate):
+			next = candidate
+			break
+
+	if current.controller:
+		current.controller.release()
+	var current_entry := Roster.get_entry(int(current.get_meta("roster", 0)))
+	var current_cpu := CpuController.new(2, 0, CpuController.style_for(current_entry))
+	_cpu_controller_by_actor[current.get_instance_id()] = current_cpu
+	current.controller = current_cpu
+
+	var next_id := next.get_instance_id()
+	var next_controller: WrestlerController = _cpu_controller_by_actor.get(next_id)
+	if next_controller == null:
+		var next_entry := Roster.get_entry(int(next.get_meta("roster", 0)))
+		next_controller = CpuController.new(2, 0, CpuController.style_for(next_entry))
+	_cpu_controller_by_actor.erase(next_id)
+	next.controller = PlayerController.new(slot)
+	_player_actor_by_slot[slot] = next
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("CONTROL: " + next.display_name, 1.0)
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
