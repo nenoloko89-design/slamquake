@@ -149,3 +149,5 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - An accepted distraction makes the referee turn toward the manager briefly (1.35 seconds) while remaining in FOLLOW; it never pauses or alters a count, DQ check or match result.
 - Under Normal rules, each accepted distraction adds a referee warning level. Under No-DQ rules, it can still draw attention but does not add a rules warning. The event records whether a warning was applied and the resulting warning level. A 24-second manager cooldown prevents spam.
 - Automated tests cover accepted distraction/warning/cooldown and rejection during a pin count.
+
+- Warning escalation: the first accepted distraction under Normal rules is an official warning; the second is a final warning. This is recorded and shown in the HUD. It does not automatically award a DQ: any further enforcement must be a separate rules/official decision.
