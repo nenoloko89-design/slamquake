@@ -92,7 +92,7 @@ The manager/Nemesis layer consumes these facts later to update memories, trust, 
 1. Add candidate identity/side/role metadata to scene entrants and referee.
 2. Implement coordinator and controller handoff for wrestler-to-wrestler switching only.
 3. Add lifecycle and regression tests; run existing full suite and soak test.
-4. Add referee adapter and constrained officiating intents.
+4. Validate referee positioning adapter and add constrained officiating intents only after the positioning role is stable.
 5. Add corner/manager role adapters and intervention intents.
 6. Connect event records to UG's shared simulation contract.
 
@@ -112,8 +112,11 @@ The first runtime increment is implemented in `game/match/match.gd` and `game/co
 
 Important limitations:
 - The event list is currently in-memory and match-local. It is not yet persisted or forwarded to the manager/Nemesis system.
-- Switching to managers/cornermen/referee is not implemented.
-- Referee control remains autonomous; no player-issued officiating commands are exposed.
+- Managers/cornermen are not yet selectable.
+- The referee can now be temporarily selected as a distinct role. The player can steer only its position inside the ring; the referee's pin counts, count-outs, DQ and match result remain controlled by the autonomous rules state machine.
+- Referee selection uses Back/Select on a gamepad, semicolon for keyboard player 1 and keypad 9 for player 2. R3 remains the wrestler-to-wrestler switch in tag matches. Selecting the referee hands the active wrestler to CPU; selecting back returns direct control to that wrestler.
+- Referee control is rejected outside the FOLLOW state and is automatically relinquished when a pin or count-out begins or the match ends.
+- Entering/leaving referee control emits session-local control events. These are not yet persisted or forwarded to the manager/Nemesis layer.
 - The handoff has automated unit coverage, but still needs a visual/manual test and Steam Deck input/performance validation.
 
 Do not mark the whole scene control layer complete until all acceptance tests above are implemented and audited.
