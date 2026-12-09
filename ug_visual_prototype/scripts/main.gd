@@ -2,6 +2,7 @@ extends Node3D
 
 # Underground Gladiators — standalone visual prototype.
 # Built from original primitive geometry; no SLAMQUAKE scenes, models or scripts are used.
+# Preview captures use a deterministic demo path so the recorded clip shows live actions.
 
 const RING_HALF := 4.0
 const PLAYER_SPEED := 3.2
