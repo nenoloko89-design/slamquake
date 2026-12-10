@@ -49,8 +49,33 @@ jobs:
           set -euxo pipefail
           "$HOME/godot/godot" --headless --path game --editor --quit
 
-      - name: Load production preview scene
+      - name: Install video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+
+      - name: Render production match
         shell: bash
         run: |
-          set -euxo pipefail
-          "$HOME/godot/godot" --headless --path game res://dev/ug_combat_preview.tscn --quit-after 3
+          set -euo pipefail
+          mkdir -p preview
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -lc '
+            set -o pipefail
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+            export MESA_GL_VERSION_OVERRIDE=3.3
+            "$HOME/godot/godot" --path game res://dev/ug_combat_preview.tscn --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_production_match.avi" --quit-after 360 2>&1 | tee "$GITHUB_WORKSPACE/preview/render.log"
+          '
+          test -s preview/ug_production_match.avi
+          ffmpeg -y -i preview/ug_production_match.avi -an -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview/ug_production_match.mp4
+          test -s preview/ug_production_match.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 preview/ug_production_match.mp4
+
+      - name: Upload rendered sequence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ug-production-3d-combat-preview
+          path: |
+            preview/ug_production_match.mp4
+            preview/render.log
+          retention-days: 14
