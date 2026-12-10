@@ -28,3 +28,29 @@ jobs:
           test -f game/dev/ug_combat_preview.gd
           test -f tools/versions.env
           echo "CHECKOUT_AND_PROJECT_OK"
+
+      - name: Install Godot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          GODOT_VERSION="$(grep '^GODOT_VERSION=' tools/versions.env | cut -d= -f2)"
+          tag="${GODOT_VERSION}-stable"
+          archive="Godot_v${tag}_linux.x86_64.zip"
+          mkdir -p "$HOME/godot"
+          curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/$tag/$archive" -o "$archive"
+          unzip -q "$archive" -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          "$HOME/godot/godot" --version
+
+      - name: Import Godot project
+        shell: bash
+        run: |
+          set -euxo pipefail
+          "$HOME/godot/godot" --headless --path game --editor --quit
+
+      - name: Load production preview scene
+        shell: bash
+        run: |
+          set -euxo pipefail
+          "$HOME/godot/godot" --headless --path game res://dev/ug_combat_preview.tscn --quit-after 3
