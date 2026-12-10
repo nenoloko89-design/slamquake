@@ -531,7 +531,7 @@ func test_manager_distraction_cooldown_is_independent_for_each_corner() -> void:
 	manager_a.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
 	assert_true(mm._try_manager_distraction(0))
 	mm._exit_ringside_control()
-	await wait_physics_frames(100, "the referee finishes the first distraction reaction")
+	await wait_physics_frames(100)
 	var manager_b := mm._ringside_actor_for_slot(1)
 	assert_ne(manager_a.team, manager_b.team)
 	assert_true(mm._enter_ringside_control(1))
