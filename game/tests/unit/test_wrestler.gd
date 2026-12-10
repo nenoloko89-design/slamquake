@@ -17,6 +17,7 @@ class Scripted:
 			"punch": punch = true
 			"kick": kick = true
 			"mash": mash = true
+			"pin": pin = true
 		press = ""
 
 var ring: Ring
@@ -46,6 +47,38 @@ func _spawn(at: Vector3, yaw: float) -> Wrestler:
 	w.global_position = at + Vector3.UP * Ring.canvas_height()
 	w.rotation.y = yaw
 	return w
+
+
+func test_dedicated_pin_input_starts_a_cover() -> void:
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	ca.press = "pin"
+	assert_true(await _wait_until(func() -> bool: return a.state == Wrestler.State.PINNING and b.state == Wrestler.State.PINNED, 180), "pin input completes the cover animation")
+
+
+func test_player_pin_button_uses_dedicated_input_action() -> void:
+	a.controller = PlayerController.new(0)
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	Input.action_press("p1_pin")
+	await wait_physics_frames(1)
+	Input.action_release("p1_pin")
+	assert_true(await _wait_until(func() -> bool: return a.state == Wrestler.State.PINNING and b.state == Wrestler.State.PINNED, 180), "the player's dedicated pin action starts a cover")
+
+
+func test_block_does_not_start_a_cover() -> void:
+	b.infinite_health = false
+	b.health = 0.0
+	b._go_down(30.0)
+	await wait_physics_frames(2)
+	ca.hold_block = true
+	await wait_physics_frames(3)
+	assert_eq(a.state, Wrestler.State.BLOCK, "block remains a defensive action")
+	assert_eq(b.state, Wrestler.State.DOWN, "the downed opponent is not pinned")
 
 
 func test_jab_hits_opponent_in_front() -> void:

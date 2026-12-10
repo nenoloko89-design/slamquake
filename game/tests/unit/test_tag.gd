@@ -16,6 +16,7 @@ class Scripted:
 			"kick": kick = true
 			"grapple": grapple = true
 			"block": block_pressed = true
+			"pin": pin = true
 		press = ""
 
 var m: Match
@@ -104,7 +105,7 @@ func test_partner_breaks_up_a_pin() -> void:
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a1.controller as Scripted).press = "block"
+	(a1.controller as Scripted).press = "pin"
 	assert_true(await _wait_until(func() -> bool: return a1.state == S.PINNING, 60), "pinning")
 	_put(b2, a1.global_position + Vector3(0, 0, -0.9), Vector3.BACK)
 	b2._enter(S.IDLE)
@@ -123,7 +124,7 @@ func test_illegal_man_cannot_pin() -> void:
 	_put(b1, Vector3(1.2, 0, 0), Vector3.LEFT)
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a2.controller as Scripted).press = "block"
+	(a2.controller as Scripted).press = "pin"
 	await wait_physics_frames(10)
 	assert_ne(a2.state, S.PINNING)
 
@@ -194,7 +195,7 @@ func test_pinning_the_legal_man_wins_for_the_team() -> void:
 	b1.health = 0.0
 	b1._go_down(10.0)
 	await wait_physics_frames(2)
-	(a1.controller as Scripted).press = "block"
+	(a1.controller as Scripted).press = "pin"
 	assert_true(await _wait_until(func() -> bool: return m.winner != null, 60 * 8), "three count")
 	assert_eq(m.winner.team, 0)
 	assert_eq(a2.state, S.APRON, "the partner celebrates where they are")

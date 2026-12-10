@@ -6,6 +6,8 @@ extends Node3D
 ## normal rules by count-out (20 while on the floor) or disqualification (weapon shots).
 
 signal match_ended(winner: Wrestler)
+## Emitted when player control moves between live actors; the manager/Nemesis layer can consume these facts.
+signal control_event_recorded(record: Dictionary)
 
 const START_SPOTS := [Vector3(-1.5, 0, 0.5), Vector3(1.5, 0, -0.5), Vector3(-1.5, 0, -1.2), Vector3(1.5, 0, 1.2)]
 const COUNT_OUT := 20
@@ -38,6 +40,19 @@ var _move_list: Control
 var _move_list_text: Array[Label] = []   # header, inputs column, moves column, footer
 var _move_list_who := 0
 var _end_menu: Control
+## Input slot -> currently controlled wrestler. The actor left behind resumes CPU control.
+var _player_actor_by_slot: Dictionary = {}
+## Retain CPU controllers to preserve their decision state across handoffs.
+var _cpu_controller_by_actor: Dictionary = {}
+## Session-local factual events from fighter, referee and ringside-role handoffs. A later shared simulation adapter persists/consumes these.
+var control_events: Array[Dictionary] = []
+var _match_elapsed_seconds := 0.0
+## Slot temporarily controlling the referee; -1 means normal wrestler control.
+var _referee_control_slot := -1
+var ringside_actors: Array[RingsideActor] = []
+var _ringside_control_slot := -1
+var _manager_rally_cooldown_by_team: Dictionary = {}
+var _manager_distraction_cooldown_by_team: Dictionary = {}
 
 
 func _ready() -> void:
@@ -71,9 +86,11 @@ func _ready() -> void:
 		w.ring = ring
 		if e["control"] == "human":
 			w.controller = PlayerController.new(e["slot"])
+			_player_actor_by_slot[int(e["slot"])] = w
 			help.append("P%d  " % (e["slot"] + 1) + InputRouter.describe(e["slot"]).replace("\n", "\n      "))
 		else:
 			w.controller = CpuController.new(e["difficulty"], 0, CpuController.style_for(entry))
+			_cpu_controller_by_actor[w.get_instance_id()] = w.controller
 			w.infinite_health = e["difficulty"] == 0
 		add_child(w)
 		w.model.set_belt(int(GameState.belts.get(entry["id"], 0)))   # champions wear their belts to the ring
@@ -112,6 +129,7 @@ func _ready() -> void:
 	referee.global_position = Vector3(0, Ring.canvas_height(), -2.2)
 	referee.wrestlers = wrestlers
 	referee.counted.connect(_on_count)
+	_setup_ringside_actors()
 	replay = Replay.new()
 	add_child(replay)
 	replay.setup(self)
@@ -132,8 +150,10 @@ func _ready() -> void:
 			% [mv.call("tieup_punch"), mv.call("tieup_punch_dir"), mv.call("tieup_kick"), mv.call("tieup_kick_dir")]
 		+ " · taunt with SPECIAL = %s\n" % you.finisher_name()
 		+ "Tap block just before a hit lands to PARRY · tap block as they start a move on you to REVERSE\n"
-		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · block = PIN\n" % mv.call("ground_punch")
+		+ "Opponent down: grapple = pick up · punch = %s · kick = stomp · PIN button (L3 / O / Num6) = COVER\n" % mv.call("ground_punch")
 		+ "Push into the ropes to roll out · grapple near a corner to climb · grapple near a chair to pick it up")
+	if tag_mode and not _player_actor_by_slot.is_empty():
+		help.append("R3 / P: switch control to your partner; the previous fighter continues under AI")
 	hud.setup(wrestlers, "\n".join(help))
 	AudioDirector.crowd_ambience(true)
 	# the director keeps listening for unpause; everything else freezes
@@ -187,6 +207,11 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not get_tree().paused and not winner and not intro:
+		_match_elapsed_seconds += delta
+		_process_control_switches()
+		_tick_manager_cooldowns(_manager_rally_cooldown_by_team, delta)
+		_tick_manager_cooldowns(_manager_distraction_cooldown_by_team, delta)
 	if tag_mode and not intro:
 		_update_tag_view()
 	if get_tree().paused or winner or intro:
@@ -199,6 +224,352 @@ func _physics_process(delta: float) -> void:
 	if referee.is_counting() and _near_ropes(d):
 		hud.banner("ROPE BREAK!", 1.2)
 		d.kick_out()
+
+
+
+## Transfer a player's input to another live wrestler on the same side.
+## The outgoing fighter retains its live state and resumes autonomous CPU control.
+func _process_control_switches() -> void:
+	for slot in InputRouter.SLOTS:
+		if InputRouter.pressed(slot, "support") and _player_actor_by_slot.has(slot):
+			if _ringside_control_slot == slot:
+				_exit_ringside_control()
+			elif _ringside_control_slot == -1 and _referee_control_slot in [-1, slot]:
+				_exit_referee_control()
+				_enter_ringside_control(slot)
+		if InputRouter.pressed(slot, "referee") and _player_actor_by_slot.has(slot):
+			if _referee_control_slot == slot:
+				_exit_referee_control()
+			elif _referee_control_slot == -1 and _ringside_control_slot in [-1, slot]:
+				_exit_ringside_control()
+				_enter_referee_control(slot)
+		if _ringside_control_slot == slot and InputRouter.pressed(slot, "taunt"):
+			_try_manager_rally(slot)
+		if _ringside_control_slot == slot and InputRouter.pressed(slot, "punch"):
+			_try_manager_distraction(slot)
+		if InputRouter.pressed(slot, "switch"):
+			if _ringside_control_slot == slot:
+				_exit_ringside_control()
+			elif _referee_control_slot == slot:
+				_exit_referee_control()
+			elif _referee_control_slot == -1 and _ringside_control_slot == -1 and _player_actor_by_slot.has(slot):
+				if tag_mode:
+					_switch_player_actor(slot)
+				else:
+					_enter_referee_control(slot)
+	if _ringside_control_slot != -1:
+		var v := InputRouter.move_vector(_ringside_control_slot)
+		var cam := get_viewport().get_camera_3d()
+		var direction := Vector3(v.x, 0.0, v.y)
+		if cam:
+			var forward := -cam.global_basis.z
+			forward.y = 0.0
+			forward = forward.normalized()
+			var right := forward.cross(Vector3.UP)
+			direction = right * v.x - forward * v.y
+		var actor := _ringside_actor_for_slot(_ringside_control_slot)
+		if actor:
+			actor.set_manual_direction(direction.limit_length(1.0))
+	if _referee_control_slot != -1:
+		var v := InputRouter.move_vector(_referee_control_slot)
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			var forward := -cam.global_basis.z
+			forward.y = 0.0
+			forward = forward.normalized()
+			var right := forward.cross(Vector3.UP)
+			referee.set_manual_direction((right * v.x - forward * v.y).limit_length(1.0))
+		else:
+			referee.set_manual_direction(Vector3(v.x, 0.0, v.y).limit_length(1.0))
+
+
+func _setup_ringside_actors() -> void:
+	var teams := {}
+	for fighter in wrestlers:
+		teams[fighter.team] = fighter
+	for team in teams:
+		var representative: Wrestler = teams[team]
+		var roster_entry := Roster.get_entry(int(representative.get_meta("roster", 0)))
+		var actor := RingsideActor.new()
+		actor.name = "Manager_Team_%d" % int(team)
+		actor.team = int(team)
+		actor.role = "manager"
+		actor.display_name = "Manager"
+		actor.team_color = roster_entry.get("color", Color("ffd400"))
+		add_child(actor)
+		actor.global_position = Vector3(-4.65 if int(team) == 0 else 4.65, 0.0, -4.25)
+		ringside_actors.append(actor)
+
+
+func _ringside_actor_for_slot(slot: int) -> RingsideActor:
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if not is_instance_valid(fighter):
+		return null
+	for actor in ringside_actors:
+		if is_instance_valid(actor) and actor.team == fighter.team and actor.role == "manager":
+			return actor
+	return null
+
+
+func _enter_ringside_control(slot: int) -> bool:
+	if _ringside_control_slot != -1 or _referee_control_slot != -1 or not _player_actor_by_slot.has(slot):
+		return false
+	var actor := _ringside_actor_for_slot(slot)
+	if actor == null or not actor.set_player_controlled(true):
+		return false
+	var fighter: Wrestler = _player_actor_by_slot[slot]
+	if not is_instance_valid(fighter) or fighter.match_over:
+		actor.set_player_controlled(false)
+		return false
+	if fighter.controller:
+		fighter.controller.release()
+	var fighter_id := fighter.get_instance_id()
+	var cpu: WrestlerController = _cpu_controller_by_actor.get(fighter_id)
+	if cpu == null:
+		var entry := Roster.get_entry(int(fighter.get_meta("roster", 0)))
+		cpu = CpuController.new(2, 0, CpuController.style_for(entry))
+		_cpu_controller_by_actor[fighter_id] = cpu
+	fighter.controller = cpu
+	_ringside_control_slot = slot
+	_record_ringside_control_event("enter_manager_control", slot, fighter, actor)
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("MANAGER CONTROL", 1.0)
+	return true
+
+
+
+func _tick_manager_cooldowns(cooldowns: Dictionary, delta: float) -> void:
+	for team in cooldowns.keys():
+		cooldowns[team] = maxf(0.0, float(cooldowns[team]) - delta)
+
+
+func _try_manager_rally(slot: int) -> bool:
+	if slot != _ringside_control_slot:
+		return false
+	var actor := _ringside_actor_for_slot(slot)
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	if float(_manager_rally_cooldown_by_team.get(actor.team, 0.0)) > 0.0:
+		return false
+	if actor.global_position.distance_to(fighter.global_position) > 9.0:
+		if hud:
+			hud.banner("TOO FAR FROM YOUR FIGHTER", 0.8)
+		return false
+	fighter.gain_momentum(10.0)
+	_manager_rally_cooldown_by_team[actor.team] = 18.0
+	actor.play_support_action("rally")
+	var record := {
+		"type": "manager_rally",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"manager_team": actor.team,
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"momentum_awarded": 10.0
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+	if hud:
+		hud.banner("CORNER RALLY  +10 MOMENTUM", 1.0)
+	return true
+
+
+
+func _try_manager_distraction(slot: int) -> bool:
+	if slot != _ringside_control_slot:
+		return false
+	var actor := _ringside_actor_for_slot(slot)
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	if float(_manager_distraction_cooldown_by_team.get(actor.team, 0.0)) > 0.0:
+		return false
+	var result := referee.request_distraction(actor.global_position, GameState.rules != "nodq")
+	if not bool(result.get("accepted", false)):
+		if hud:
+			hud.banner("REFEREE OUT OF REACH OR BUSY", 0.8)
+		return false
+	_manager_distraction_cooldown_by_team[actor.team] = 24.0
+	actor.play_support_action("rally")
+	var record := {
+		"type": "manager_distraction",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"manager_team": actor.team,
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"referee_warning": int(result.get("warning_level", 0)),
+		"warning_applied": bool(result.get("warning_applied", false)),
+		"referee_position": referee.global_position
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+	if hud:
+		var message := "REFEREE DISTRACTED"
+		if bool(result.get("warning_applied", false)):
+			message += "  %s" % ("FINAL WARNING" if int(result.get("warning_level", 0)) >= 2 else "WARNING")
+		else:
+			message += "  NO-DQ"
+		hud.banner(message, 1.0)
+	return true
+
+
+func _exit_ringside_control() -> void:
+	if _ringside_control_slot == -1:
+		return
+	var slot := _ringside_control_slot
+	var actor := _ringside_actor_for_slot(slot)
+	if actor:
+		actor.set_player_controlled(false)
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	if is_instance_valid(fighter) and not fighter.match_over:
+		if fighter.controller:
+			fighter.controller.release()
+		fighter.controller = PlayerController.new(slot)
+		_record_ringside_control_event("return_to_wrestler", slot, fighter, actor)
+	_ringside_control_slot = -1
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("WRESTLER CONTROL", 0.8)
+
+
+func _record_ringside_control_event(event_type: String, slot: int, fighter: Wrestler, actor: RingsideActor) -> void:
+	var record := {
+		"type": event_type,
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"actor": actor.role,
+		"actor_name": actor.display_name,
+		"actor_team": actor.team,
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1))
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+
+
+func _enter_referee_control(slot: int) -> bool:
+	if _referee_control_slot != -1 or _ringside_control_slot != -1 or not _player_actor_by_slot.has(slot):
+		return false
+	if not referee.set_player_controlled(true):
+		return false
+	var fighter: Wrestler = _player_actor_by_slot[slot]
+	if not is_instance_valid(fighter) or fighter.match_over:
+		referee.set_player_controlled(false)
+		return false
+	if fighter.controller:
+		fighter.controller.release()
+	var fighter_id := fighter.get_instance_id()
+	var cpu: WrestlerController = _cpu_controller_by_actor.get(fighter_id)
+	if cpu == null:
+		var entry := Roster.get_entry(int(fighter.get_meta("roster", 0)))
+		cpu = CpuController.new(2, 0, CpuController.style_for(entry))
+		_cpu_controller_by_actor[fighter_id] = cpu
+	fighter.controller = cpu
+	_referee_control_slot = slot
+	_record_referee_control_event("enter_referee_control", slot, fighter)
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("REFEREE CONTROL", 1.0)
+	return true
+
+
+func _exit_referee_control() -> void:
+	if _referee_control_slot == -1:
+		return
+	var slot := _referee_control_slot
+	var fighter: Wrestler = _player_actor_by_slot.get(slot)
+	referee.set_player_controlled(false)
+	if is_instance_valid(fighter) and not fighter.match_over:
+		if fighter.controller:
+			fighter.controller.release()
+		fighter.controller = PlayerController.new(slot)
+		_record_referee_control_event("return_to_wrestler", slot, fighter)
+	_referee_control_slot = -1
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("WRESTLER CONTROL", 0.8)
+
+
+func _record_referee_control_event(event_type: String, slot: int, fighter: Wrestler) -> void:
+	var record := {
+		"type": event_type,
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"actor": "referee",
+		"fighter": fighter.display_name,
+		"fighter_roster": int(fighter.get_meta("roster", -1)),
+		"referee_mode": referee.mode
+	}
+	control_events.append(record)
+	control_event_recorded.emit(record.duplicate(true))
+
+
+func _switch_player_actor(slot: int) -> bool:
+	if not tag_mode or not _player_actor_by_slot.has(slot):
+		return false
+	var current: Wrestler = _player_actor_by_slot[slot]
+	if not is_instance_valid(current) or current.match_over:
+		return false
+	var candidates: Array[Wrestler] = []
+	for fighter in wrestlers:
+		if fighter == current or not is_instance_valid(fighter) or not fighter.is_inside_tree():
+			continue
+		if fighter.match_over or fighter.team != current.team:
+			continue
+		if fighter.controller is PlayerController and fighter.controller.slot != slot:
+			continue
+		candidates.append(fighter)
+	if candidates.is_empty():
+		return false
+	var current_index := wrestlers.find(current)
+	var next: Wrestler = candidates[0]
+	for offset in range(1, wrestlers.size() + 1):
+		var candidate: Wrestler = wrestlers[(current_index + offset) % wrestlers.size()]
+		if candidates.has(candidate):
+			next = candidate
+			break
+
+	if current.controller:
+		current.controller.release()
+	var current_id := current.get_instance_id()
+	var current_cpu: WrestlerController = _cpu_controller_by_actor.get(current_id)
+	if current_cpu == null:
+		var current_entry := Roster.get_entry(int(current.get_meta("roster", 0)))
+		current_cpu = CpuController.new(2, 0, CpuController.style_for(current_entry))
+	_cpu_controller_by_actor.erase(current_id)
+	current.controller = current_cpu
+
+	var next_id := next.get_instance_id()
+	if next.controller and not (next.controller is PlayerController):
+		_cpu_controller_by_actor[next_id] = next.controller
+	else:
+		var next_entry := Roster.get_entry(int(next.get_meta("roster", 0)))
+		_cpu_controller_by_actor[next_id] = CpuController.new(2, 0, CpuController.style_for(next_entry))
+	next.controller = PlayerController.new(slot)
+	_player_actor_by_slot[slot] = next
+	var event_record := {
+		"type": "control_transfer",
+		"simulation_time": _match_elapsed_seconds,
+		"input_slot": slot,
+		"team": current.team,
+		"from_actor": current.display_name,
+		"from_roster": int(current.get_meta("roster", -1)),
+		"from_controller": "player",
+		"from_controller_after": "cpu",
+		"to_actor": next.display_name,
+		"to_roster": int(next.get_meta("roster", -1)),
+		"to_previous_controller": "cpu",
+		"to_controller": "player"
+	}
+	control_events.append(event_record)
+	control_event_recorded.emit(event_record.duplicate(true))
+	InputRouter.swallow_held()
+	if hud:
+		hud.banner("CONTROL: " + next.display_name, 1.0)
+	return true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -226,6 +597,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_pin_started(attacker: Wrestler, defender: Wrestler) -> void:
 	if winner:
 		return
+	_exit_referee_control()
 	_pin = {"attacker": attacker, "defender": defender}
 	replay.mark("pin")
 	referee.start_count(defender)
@@ -273,6 +645,7 @@ func _count_out(delta: float) -> void:
 		_count_t = 0.0
 		referee.stop_watching()
 		return
+	_exit_referee_control()
 	referee.watch_outside(out[0])
 	_count_t += delta
 	if _count_t >= count_period:
@@ -302,6 +675,8 @@ func _near_ropes(w: Wrestler) -> bool:
 
 
 func _finish(win: Wrestler, lose: Wrestler, reason: String = "") -> void:
+	_exit_referee_control()
+	_exit_ringside_control()
 	winner = win if win else lose if lose else wrestlers[0]
 	_winning_team = win.team if win else -1
 	finish_reason = reason if reason != "" else "PINFALL"
@@ -616,7 +991,7 @@ func _refresh_move_list() -> void:
 	_move_list_text[2].text = "\n".join(names)
 	var lines: Array[String] = [
 		"Block: hold to guard · tap just before a hit = PARRY · tap as a move starts on you = REVERSE",
-		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · block = PIN",
+		"Run: hold · Downed opponent: grapple = pick up · kick = stomp · L3 / O = PIN",
 		"Grapple at a corner = climb · at a chair = pick it up · into the ropes = roll out"]
 	if tag_mode:
 		lines.append("Grapple at your corner = TAG · hit a pinner = SAVE")

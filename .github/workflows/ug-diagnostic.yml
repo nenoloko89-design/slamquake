@@ -1,0 +1,54 @@
+name: UG workflow diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ug/3d-foundation-audit
+    paths:
+      - ".github/workflows/ug-diagnostic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and LFS assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Confirm workflow execution
+        run: |
+          echo "UG_DIAGNOSTIC_OK"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF"
+          echo "Commit: $GITHUB_SHA"
+          test -f tools/versions.env
+
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+
+      - name: Install Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          source <(grep -E '^[A-Z_]+=' tools/versions.env)
+          tag="${GODOT_VERSION}-stable"
+          archive="Godot_v${tag}_linux.x86_64.zip"
+          mkdir -p "$HOME/godot"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/godotengine/godot/releases/download/$tag/$archive"
+          unzip -q "$archive" -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          "$HOME/godot/godot" --version
+
+      - name: Import production project
+        run: "$HOME/godot/godot" --headless --path game --editor --quit
+
+      - name: Validate production preview scene
+        run: "$HOME/godot/godot" --headless --path game res://dev/ug_combat_preview.tscn --quit-after 2

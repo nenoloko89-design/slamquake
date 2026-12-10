@@ -20,6 +20,7 @@ class Scripted:
 			"kick": kick = true
 			"grapple": grapple = true
 			"block": block_pressed = true
+			"pin": pin = true
 		press = ""
 		_n += 1
 		mash = mash_every > 0 and _n % mash_every == 0
@@ -161,7 +162,7 @@ func test_pin_and_kickout() -> void:
 	b.health = 80.0
 	b._go_down(5.0)
 	await wait_physics_frames(2)
-	ca.press = "block"
+	ca.press = "pin"
 	assert_true(await _wait_until(func() -> bool: return b.state == S.PINNED, 60), "pinned")
 	assert_eq(a.state, S.PINNING)
 	cb.mash_every = 3

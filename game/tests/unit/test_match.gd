@@ -249,3 +249,368 @@ func test_cpu_drops_the_chair_when_the_opponent_is_down() -> void:
 		asked = asked or cpu.grapple
 	w.held_item = null
 	assert_true(asked, "it lets go of the chair to get on with the ground game")
+
+
+
+func test_player_can_switch_to_live_partner_and_back_without_resetting_either_fighter() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var b: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
+	a.team = 0
+	b.team = 0
+	a.teammate = b
+	b.teammate = a
+	a.controller = PlayerController.new(0)
+	b.controller = CpuController.new(3, 123, "technician")
+	var b_cpu: WrestlerController = b.controller
+	m._player_actor_by_slot[0] = a
+	m._cpu_controller_by_actor[b.get_instance_id()] = b.controller
+	a.global_position = Vector3(-1.0, Ring.canvas_height(), 0.0)
+	b.global_position = Vector3(1.0, Ring.canvas_height(), 0.0)
+	var a_position := a.global_position
+	var b_position := b.global_position
+	var a_health := a.health
+	var b_health := b.health
+
+	assert_true(m._switch_player_actor(0), "the partner on the player's side is selectable")
+	assert_eq(m._player_actor_by_slot[0], b)
+	assert_true(b.controller is PlayerController)
+	assert_true(a.controller is CpuController, "the abandoned fighter resumes CPU control")
+	assert_eq(a.global_position, a_position, "switching does not teleport the outgoing fighter")
+	assert_eq(b.global_position, b_position, "switching does not teleport the incoming fighter")
+	assert_eq(a.health, a_health, "switching does not heal the outgoing fighter")
+	assert_eq(b.health, b_health, "switching does not heal the incoming fighter")
+
+	assert_true(m._switch_player_actor(0), "the player can switch back")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(a.controller is PlayerController)
+	assert_true(b.controller is CpuController)
+	assert_eq(b.controller, b_cpu, "the partner's existing CPU controller is restored")
+	assert_eq(m.control_events.size(), 2, "both handoffs are recorded as factual events")
+	assert_eq(m.control_events[0]["type"], "control_transfer")
+	assert_eq(m.control_events[0]["from_actor"], a.display_name)
+	assert_eq(m.control_events[0]["to_actor"], b.display_name)
+	assert_eq(m.control_events[0]["from_controller_after"], "cpu")
+	assert_eq(m.control_events[0]["to_controller"], "player")
+
+
+
+func test_character_switch_is_rejected_outside_tag_matches() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	a.controller = PlayerController.new(0)
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "1v1 does not expose a nonexistent partner")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(a.controller is PlayerController)
+
+
+func test_character_switch_never_selects_an_opponent() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var opponent: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
+	a.team = 0
+	opponent.team = 1
+	a.controller = PlayerController.new(0)
+	opponent.controller = CpuController.new(2)
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "opponents are not valid candidates")
+	assert_eq(m._player_actor_by_slot[0], a)
+	assert_true(opponent.controller is CpuController)
+
+
+func test_character_switch_rejects_a_finished_partner() -> void:
+	var a: Wrestler = m.wrestlers[0]
+	var b: Wrestler = m.wrestlers[1]
+	m.tag_mode = true
+	a.team = 0
+	b.team = 0
+	a.controller = PlayerController.new(0)
+	b.match_over = true
+	m._player_actor_by_slot[0] = a
+	assert_false(m._switch_player_actor(0), "finished actors cannot receive player input")
+	assert_eq(m._player_actor_by_slot[0], a)
+
+
+
+func test_referee_player_adapter_only_moves_and_returns_control_to_fighter() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	assert_true(mm._enter_referee_control(0), "player can temporarily control referee positioning")
+	assert_true(mm.referee.player_controlled)
+	assert_true(fighter.controller is CpuController, "fighter continues under AI")
+	var before := mm.referee.global_position
+	mm.referee.set_manual_direction(Vector3.RIGHT)
+	mm.referee._physics_process(0.25)
+	assert_ne(mm.referee.global_position, before, "referee responds to movement input")
+	assert_eq(mm.referee.mode, Referee.Mode.FOLLOW, "manual positioning does not alter officiating state")
+	mm._exit_referee_control()
+	assert_false(mm.referee.player_controlled)
+	assert_true(fighter.controller is PlayerController, "control returns to the wrestler")
+	assert_eq(mm.control_events.size(), 2, "both role transitions are recorded")
+	assert_eq(mm.control_events[0]["type"], "enter_referee_control")
+	assert_eq(mm.control_events[1]["type"], "return_to_wrestler")
+
+
+func test_referee_rejects_player_control_during_a_pin_count() -> void:
+	var defender: Wrestler = m.wrestlers[1]
+	m.referee.start_count(defender)
+	assert_false(m.referee.set_player_controlled(true), "player cannot interrupt or falsify a count")
+	assert_false(m.referee.player_controlled)
+
+
+
+func test_player_can_select_own_ringside_manager_and_return_to_wrestler() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var own_manager := mm._ringside_actor_for_slot(0)
+	assert_not_null(own_manager, "a manager is present on the player's side")
+	assert_eq(own_manager.team, fighter.team)
+	assert_true(mm._enter_ringside_control(0), "player can take control of their manager")
+	assert_true(own_manager.player_controlled)
+	assert_true(fighter.controller is CpuController, "wrestler continues under CPU control")
+	var before := own_manager.global_position
+	own_manager.set_manual_direction(Vector3.RIGHT)
+	own_manager._physics_process(0.25)
+	assert_ne(own_manager.global_position, before, "manager responds to movement input")
+	assert_true(mm.control_events.back()["type"] == "enter_manager_control")
+	mm._exit_ringside_control()
+	assert_false(own_manager.player_controlled)
+	assert_true(fighter.controller is PlayerController, "control returns to wrestler")
+	assert_eq(mm.control_events.back()["type"], "return_to_wrestler")
+
+
+func test_player_cannot_select_opposing_manager() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var opponent := mm.ringside_actors.filter(func(a: RingsideActor) -> bool: return a.team != mm._player_actor_by_slot[0].team)
+	assert_eq(opponent.size(), 1)
+	assert_ne(opponent[0], mm._ringside_actor_for_slot(0), "only own-side manager is returned")
+
+
+func test_ringside_manager_cannot_walk_inside_the_ring_or_through_barricade() -> void:
+	var actor := RingsideActor.new()
+	actor.team = 0
+	add_child_autofree(actor)
+	await wait_physics_frames(2)
+	actor.global_position = Vector3(4.0, 0.0, 0.0)
+	actor.set_player_controlled(true)
+	actor.set_manual_direction(Vector3(-1.0, 0.0, 0.0))
+	actor._physics_process(0.2)
+	assert_true(absf(actor.global_position.x) >= RingsideActor.RING_CLEARANCE
+		or absf(actor.global_position.z) >= RingsideActor.RING_CLEARANCE,
+		"support actor remains outside the ring ropes")
+	assert_true(absf(actor.global_position.x) <= RingsideActor.RINGSIDE_LIMIT
+		and absf(actor.global_position.z) <= RingsideActor.RINGSIDE_LIMIT,
+		"support actor remains inside the ringside movement bounds")
+
+
+func test_second_player_cannot_steal_active_manager_or_referee_role() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	assert_true(mm._enter_ringside_control(0))
+	assert_false(mm._enter_referee_control(1), "another slot cannot interrupt manager control")
+	assert_false(mm._enter_ringside_control(1), "another slot cannot steal manager control")
+	assert_eq(mm._ringside_control_slot, 0)
+	assert_eq(mm._referee_control_slot, -1)
+
+
+func test_manager_rally_adds_limited_momentum_and_records_fact() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = fighter.global_position + Vector3(0.0, 0.0, 1.0)
+	var before := fighter.momentum
+	assert_true(mm._try_manager_rally(0))
+	assert_almost_eq(fighter.momentum, minf(before + 10.0, Wrestler.MOMENTUM_MAX), 0.01)
+	assert_eq(mm.control_events.back()["type"], "manager_rally")
+	assert_false(mm._try_manager_rally(0), "rally is on cooldown")
+	assert_almost_eq(fighter.momentum, minf(before + 10.0, Wrestler.MOMENTUM_MAX), 0.01)
+
+
+func test_manager_rally_cooldown_is_independent_for_each_corner() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter_a: Wrestler = mm._player_actor_by_slot[0]
+	var manager_a := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	manager_a.global_position = fighter_a.global_position + Vector3(0.0, 0.0, 1.0)
+	assert_true(mm._try_manager_rally(0))
+	mm._exit_ringside_control()
+	var fighter_b: Wrestler = mm._player_actor_by_slot[1]
+	var manager_b := mm._ringside_actor_for_slot(1)
+	assert_ne(manager_a.team, manager_b.team)
+	assert_true(mm._enter_ringside_control(1))
+	manager_b.global_position = fighter_b.global_position + Vector3(0.0, 0.0, 1.0)
+	assert_true(mm._try_manager_rally(1), "the opposing corner has its own cooldown")
+
+func test_manager_rally_is_rejected_when_too_far() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	assert_true(mm._enter_ringside_control(0))
+	var actor := mm._ringside_actor_for_slot(0)
+	actor.global_position = Vector3(20.0, 0.0, 20.0)
+	var before := fighter.momentum
+	assert_false(mm._try_manager_rally(0), "manager begins too far from the fighter")
+	assert_eq(fighter.momentum, before)
+	assert_true(mm.control_events.all(func(e: Dictionary) -> bool: return e["type"] != "manager_rally"))
+
+
+
+func test_manager_distraction_turns_referee_and_records_warning() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter: Wrestler = mm._player_actor_by_slot[0]
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	var before := mm.referee.distraction_warnings
+	assert_true(mm._try_manager_distraction(0))
+	assert_eq(mm.referee.distraction_warnings, before + 1)
+	assert_eq(mm.control_events.back()["type"], "manager_distraction")
+	assert_true(mm.control_events.back()["warning_applied"])
+	assert_false(mm._try_manager_distraction(0), "distraction has a cooldown")
+
+
+func test_manager_distraction_cooldown_is_independent_for_each_corner() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var manager_a := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	manager_a.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	assert_true(mm._try_manager_distraction(0))
+	mm._exit_ringside_control()
+	await wait_physics_frames(100)
+	var manager_b := mm._ringside_actor_for_slot(1)
+	assert_ne(manager_a.team, manager_b.team)
+	assert_true(mm._enter_ringside_control(1))
+	manager_b.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	assert_true(mm._try_manager_distraction(1), "the opposing corner has its own cooldown")
+
+func test_manager_distraction_cannot_interrupt_a_pin_count() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 1.0)
+	# Exercise the same guarded state without invoking count setup, which also
+	# depends on a fully configured pin pair in this isolated control test.
+	mm.referee.mode = Referee.Mode.TO_PIN
+	assert_false(mm._try_manager_distraction(0), "the count cannot be interrupted")
+	assert_eq(mm.referee.mode, Referee.Mode.TO_PIN)
+	assert_eq(mm.referee.distraction_warnings, 0)
+
+
+
+func test_manager_distraction_under_no_dq_does_not_add_warning() -> void:
+	GameState.rules = "nodq"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	assert_true(mm._try_manager_distraction(0))
+	assert_eq(mm.referee.distraction_warnings, 0)
+	assert_false(mm.control_events.back()["warning_applied"])
+	assert_eq(mm.control_events.back()["type"], "manager_distraction")
+	GameState.rules = "normal"
+
+
+func test_manager_distraction_rejects_referee_out_of_range() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(20.0, 0.0, 20.0)
+	assert_false(mm._try_manager_distraction(0))
+	assert_eq(mm.referee.distraction_warnings, 0)
+	assert_true(mm.control_events.all(func(e: Dictionary) -> bool: return e["type"] != "manager_distraction"))
+	GameState.rules = "normal"
+
+
+
+func test_repeated_manager_distraction_escalates_to_final_warning() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "cpu", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var actor := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	actor.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	mm.referee.distraction_warnings = 1
+	assert_true(mm._try_manager_distraction(0))
+	assert_eq(mm.referee.distraction_warnings, 2)
+	assert_eq(mm.control_events.back()["referee_warning"], 2)
+	assert_true(mm.control_events.back()["warning_applied"])

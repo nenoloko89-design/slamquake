@@ -1,0 +1,81 @@
+name: UG render pipeline isolated test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ug/3d-foundation-audit
+    paths:
+      - ".github/workflows/ug-render-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checkout_test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify project files
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test -f game/project.godot
+          test -f game/dev/ug_combat_preview.tscn
+          test -f game/dev/ug_combat_preview.gd
+          test -f tools/versions.env
+          echo "CHECKOUT_AND_PROJECT_OK"
+
+      - name: Install Godot
+        shell: bash
+        run: |
+          set -euxo pipefail
+          GODOT_VERSION="$(grep '^GODOT_VERSION=' tools/versions.env | cut -d= -f2)"
+          tag="${GODOT_VERSION}-stable"
+          archive="Godot_v${tag}_linux.x86_64.zip"
+          mkdir -p "$HOME/godot"
+          curl -fL --retry 3 "https://github.com/godotengine/godot/releases/download/$tag/$archive" -o "$archive"
+          unzip -q "$archive" -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          "$HOME/godot/godot" --version
+
+      - name: Import Godot project
+        shell: bash
+        run: |
+          set -euxo pipefail
+          "$HOME/godot/godot" --headless --path game --editor --quit
+
+      - name: Install video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+
+      - name: Render production match
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p preview
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -lc '
+            set -o pipefail
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+            export MESA_GL_VERSION_OVERRIDE=3.3
+            "$HOME/godot/godot" --path game res://dev/ug_combat_preview.tscn --rendering-method gl_compatibility --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_production_match.avi" --quit-after 360 2>&1 | tee "$GITHUB_WORKSPACE/preview/render.log"
+          '
+          test -s preview/ug_production_match.avi
+          ffmpeg -y -i preview/ug_production_match.avi -an -c:v libx264 -preset ultrafast -crf 24 -pix_fmt yuv420p preview/ug_production_match.mp4
+          test -s preview/ug_production_match.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate -of csv=p=0 preview/ug_production_match.mp4
+
+      - name: Upload rendered sequence
+        uses: actions/upload-artifact@v4
+        with:
+          name: ug-production-3d-combat-preview
+          path: |
+            preview/ug_production_match.mp4
+            preview/render.log
+          retention-days: 14

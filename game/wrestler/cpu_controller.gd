@@ -450,7 +450,7 @@ func _ground_game(w: Wrestler, target: Wrestler) -> void:
 		pin_chance = 0.0
 	var r := _rng.randf()
 	if r < pin_chance:
-		block_pressed = true
+		pin = true
 	elif r < pin_chance + (1.0 - pin_chance) * 0.4:
 		kick = true
 	elif r < pin_chance + (1.0 - pin_chance) * 0.65:

@@ -3,7 +3,7 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, ug/3d-foundation-audit]
   pull_request:
   workflow_dispatch:
 
@@ -57,3 +57,44 @@ jobs:
         run: >
           "$GODOT" --headless --fixed-fps 60 --path game res://dev/soak.tscn --
           --seconds=600 --mode=mixed --seed=${{ github.run_number }}
+
+  rendered-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - name: Fetch LFS assets
+        run: git lfs pull
+      - name: Install Godot and capture tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+          grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+          tag="${GODOT_VERSION}-stable"
+          zip="Godot_v${tag}_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o "$zip" "https://github.com/godotengine/godot/releases/download/$tag/$zip"
+          unzip -q "$zip" -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${tag}_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+      - name: Import project assets
+        run: "$HOME/godot/godot" --headless --path game --editor --quit
+      - name: Render production match
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/preview"
+          xvfb-run -a -s "-screen 0 1280x720x24" bash -c '
+            export LIBGL_ALWAYS_SOFTWARE=1
+            export GALLIUM_DRIVER=llvmpipe
+            export MESA_GL_VERSION_OVERRIDE=3.3
+            "$HOME/godot/godot" --path game res://dev/ug_combat_preview.tscn --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 30 --write-movie "$GITHUB_WORKSPACE/preview/ug_production_match.avi" --quit-after 360 2>&1 | tee /tmp/ug-render.log
+            if grep -E "SCRIPT ERROR|ERROR:" /tmp/ug-render.log | grep -v "resources still in use at exit"; then exit 1; fi
+          '
+          ffmpeg -y -i preview/ug_production_match.avi -an -c:v libx264 -preset medium -crf 22 -pix_fmt yuv420p preview/ug_production_match.mp4
+          test -s preview/ug_production_match.mp4
+          ffprobe -v error -show_entries stream=width,height -of csv=p=0 preview/ug_production_match.mp4 | grep -q "1280,720"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ug-production-3d-combat-preview
+          path: preview/ug_production_match.mp4
+          retention-days: 14

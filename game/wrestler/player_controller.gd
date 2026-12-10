@@ -28,4 +28,5 @@ func update(w: Wrestler, _delta: float) -> void:
 	kick = InputRouter.pressed(slot, "kick")
 	grapple = InputRouter.pressed(slot, "grapple")
 	taunt = InputRouter.pressed(slot, "taunt")
+	pin = InputRouter.pressed(slot, "pin")
 	mash = InputRouter.any_pressed(slot)
