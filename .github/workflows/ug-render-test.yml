@@ -1,0 +1,30 @@
+name: UG render pipeline isolated test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ug/3d-foundation-audit
+    paths:
+      - ".github/workflows/ug-render-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  checkout_test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Verify project files
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test -f game/project.godot
+          test -f game/dev/ug_combat_preview.tscn
+          test -f game/dev/ug_combat_preview.gd
+          test -f tools/versions.env
+          echo "CHECKOUT_AND_PROJECT_OK"
