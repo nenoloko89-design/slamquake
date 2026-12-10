@@ -1,0 +1,23 @@
+name: UG workflow diagnostic
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ug/3d-foundation-audit
+    paths:
+      - ".github/workflows/ug-diagnostic.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm workflow execution
+        run: |
+          echo "UG_DIAGNOSTIC_OK"
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF"
+          echo "Commit: $GITHUB_SHA"
