@@ -51,8 +51,8 @@ var _match_elapsed_seconds := 0.0
 var _referee_control_slot := -1
 var ringside_actors: Array[RingsideActor] = []
 var _ringside_control_slot := -1
-var _manager_rally_cooldown := 0.0
-var _manager_distraction_cooldown := 0.0
+var _manager_rally_cooldown_by_team: Dictionary = {}
+var _manager_distraction_cooldown_by_team: Dictionary = {}
 
 
 func _ready() -> void:
@@ -210,8 +210,8 @@ func _physics_process(delta: float) -> void:
 	if not get_tree().paused and not winner and not intro:
 		_match_elapsed_seconds += delta
 		_process_control_switches()
-		_manager_rally_cooldown = maxf(0.0, _manager_rally_cooldown - delta)
-		_manager_distraction_cooldown = maxf(0.0, _manager_distraction_cooldown - delta)
+		_tick_manager_cooldowns(_manager_rally_cooldown_by_team, delta)
+		_tick_manager_cooldowns(_manager_distraction_cooldown_by_team, delta)
 	if tag_mode and not intro:
 		_update_tag_view()
 	if get_tree().paused or winner or intro:
@@ -339,19 +339,26 @@ func _enter_ringside_control(slot: int) -> bool:
 
 
 
+func _tick_manager_cooldowns(cooldowns: Dictionary, delta: float) -> void:
+	for team in cooldowns.keys():
+		cooldowns[team] = maxf(0.0, float(cooldowns[team]) - delta)
+
+
 func _try_manager_rally(slot: int) -> bool:
-	if slot != _ringside_control_slot or _manager_rally_cooldown > 0.0:
+	if slot != _ringside_control_slot:
 		return false
 	var actor := _ringside_actor_for_slot(slot)
 	var fighter: Wrestler = _player_actor_by_slot.get(slot)
 	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	if float(_manager_rally_cooldown_by_team.get(actor.team, 0.0)) > 0.0:
 		return false
 	if actor.global_position.distance_to(fighter.global_position) > 9.0:
 		if hud:
 			hud.banner("TOO FAR FROM YOUR FIGHTER", 0.8)
 		return false
 	fighter.gain_momentum(10.0)
-	_manager_rally_cooldown = 18.0
+	_manager_rally_cooldown_by_team[actor.team] = 18.0
 	actor.play_support_action("rally")
 	var record := {
 		"type": "manager_rally",
@@ -371,18 +378,20 @@ func _try_manager_rally(slot: int) -> bool:
 
 
 func _try_manager_distraction(slot: int) -> bool:
-	if slot != _ringside_control_slot or _manager_distraction_cooldown > 0.0:
+	if slot != _ringside_control_slot:
 		return false
 	var actor := _ringside_actor_for_slot(slot)
 	var fighter: Wrestler = _player_actor_by_slot.get(slot)
 	if actor == null or not is_instance_valid(fighter) or fighter.match_over:
+		return false
+	if float(_manager_distraction_cooldown_by_team.get(actor.team, 0.0)) > 0.0:
 		return false
 	var result := referee.request_distraction(actor.global_position, GameState.rules != "nodq")
 	if not bool(result.get("accepted", false)):
 		if hud:
 			hud.banner("REFEREE OUT OF REACH OR BUSY", 0.8)
 		return false
-	_manager_distraction_cooldown = 24.0
+	_manager_distraction_cooldown_by_team[actor.team] = 24.0
 	actor.play_support_action("rally")
 	var record := {
 		"type": "manager_distraction",
