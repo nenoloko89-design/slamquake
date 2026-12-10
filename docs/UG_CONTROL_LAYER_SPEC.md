@@ -151,3 +151,11 @@ Do not mark the whole scene control layer complete until all acceptance tests ab
 - Automated tests cover accepted distraction/warning/cooldown, range rejection, No-DQ behavior, escalation to final warning and rejection during a pin count. The current CI run must pass before this increment is considered validated.
 
 - Warning escalation: the first accepted distraction under Normal rules is an official warning; the second is a final warning. This is recorded and shown in the HUD. It does not automatically award a DQ: any further enforcement must be a separate rules/official decision.
+
+
+## Per-corner action cooldown audit (2026-12-10)
+
+- The rally and distraction cooldowns are now stored by manager team rather than as one match-global timer. An action by one corner no longer blocks the opposing corner from using its own manager action.
+- The cooldown timers are advanced independently during active match simulation. The referee still has its own short shared distraction-reaction lock, which is separate from the manager cooldown and prevents overlapping referee reactions.
+- Regression tests cover both corners using rally independently and both corners using distraction independently after the referee has completed the first reaction.
+- This increment is committed but remains unvalidated until the full Godot unit suite and CPU-vs-CPU soak complete.
