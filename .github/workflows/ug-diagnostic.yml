@@ -15,20 +15,29 @@ jobs:
   diagnostic:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository and LFS assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
       - name: Confirm workflow execution
         run: |
           echo "UG_DIAGNOSTIC_OK"
           echo "Repository: $GITHUB_REPOSITORY"
           echo "Branch: $GITHUB_REF"
           echo "Commit: $GITHUB_SHA"
+          test -f tools/versions.env
 
-      - name: Install Godot and renderer dependencies
+      - name: Install renderer dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb ffmpeg
+
+      - name: Install Godot
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y xvfb ffmpeg
-          grep -E '^[A-Z_]+=' tools/versions.env >> "$GITHUB_ENV"
+          source <(grep -E '^[A-Z_]+=' tools/versions.env)
           tag="${GODOT_VERSION}-stable"
           archive="Godot_v${tag}_linux.x86_64.zip"
           mkdir -p "$HOME/godot"
@@ -42,4 +51,4 @@ jobs:
         run: "$HOME/godot/godot" --headless --path game --editor --quit
 
       - name: Validate production preview scene
-        run: "$HOME/godot/godot" --headless --path game --editor --quit --path game res://dev/ug_combat_preview.tscn
+        run: "$HOME/godot/godot" --headless --path game res://dev/ug_combat_preview.tscn --quit-after 2
