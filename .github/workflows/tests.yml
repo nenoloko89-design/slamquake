@@ -3,7 +3,7 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, ug/3d-foundation-audit]
   pull_request:
   workflow_dispatch:
 
