@@ -456,6 +456,27 @@ func test_manager_rally_adds_limited_momentum_and_records_fact() -> void:
 	assert_almost_eq(fighter.momentum, minf(before + 10.0, Wrestler.MOMENTUM_MAX), 0.01)
 
 
+func test_manager_rally_cooldown_is_independent_for_each_corner() -> void:
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var fighter_a: Wrestler = mm._player_actor_by_slot[0]
+	var manager_a := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	manager_a.global_position = fighter_a.global_position + Vector3(0.0, 0.0, 1.0)
+	assert_true(mm._try_manager_rally(0))
+	mm._exit_ringside_control()
+	var fighter_b: Wrestler = mm._player_actor_by_slot[1]
+	var manager_b := mm._ringside_actor_for_slot(1)
+	assert_ne(manager_a.team, manager_b.team)
+	assert_true(mm._enter_ringside_control(1))
+	manager_b.global_position = fighter_b.global_position + Vector3(0.0, 0.0, 1.0)
+	assert_true(mm._try_manager_rally(1), "the opposing corner has its own cooldown")
+
 func test_manager_rally_is_rejected_when_too_far() -> void:
 	GameState.match_entrants = [
 		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
@@ -495,6 +516,26 @@ func test_manager_distraction_turns_referee_and_records_warning() -> void:
 	assert_true(mm.control_events.back()["warning_applied"])
 	assert_false(mm._try_manager_distraction(0), "distraction has a cooldown")
 
+
+func test_manager_distraction_cooldown_is_independent_for_each_corner() -> void:
+	GameState.rules = "normal"
+	GameState.match_entrants = [
+		{"roster": 0, "control": "human", "slot": 0, "difficulty": 2},
+		{"roster": 1, "control": "human", "slot": 1, "difficulty": 2},
+	]
+	var mm: Match = load("res://match/match.tscn").instantiate()
+	add_child_autofree(mm)
+	await wait_physics_frames(3)
+	var manager_a := mm._ringside_actor_for_slot(0)
+	assert_true(mm._enter_ringside_control(0))
+	manager_a.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	assert_true(mm._try_manager_distraction(0))
+	mm._exit_ringside_control()
+	var manager_b := mm._ringside_actor_for_slot(1)
+	assert_ne(manager_a.team, manager_b.team)
+	assert_true(mm._enter_ringside_control(1))
+	manager_b.global_position = mm.referee.global_position + Vector3(0.0, 0.0, 2.0)
+	assert_true(mm._try_manager_distraction(1), "the opposing corner has its own cooldown")
 
 func test_manager_distraction_cannot_interrupt_a_pin_count() -> void:
 	GameState.rules = "normal"
